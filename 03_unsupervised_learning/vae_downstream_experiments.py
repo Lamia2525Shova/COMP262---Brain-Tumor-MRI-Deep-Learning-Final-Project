@@ -45,7 +45,10 @@ from sklearn.model_selection import train_test_split
 from data_exploration import SEED, classes, section, show, testing_folder_path, training_folder_path
 from model_utils import ModelTrainer, data_augmentation, free_gpu_memory, show_and_save
 from preprocessing import image_size, normalize_and_encode, preprocess_dataset
-from vae import VAE, build_decoder, build_encoder, latent_dim
+from vae import VAE, Sampling, build_decoder, build_encoder, latent_dim
+
+# Register custom Sampling layer so Keras can deserialize models containing it
+keras.saving.get_custom_objects()["Sampling"] = Sampling
 
 # ============================================================
 # Configuration
@@ -88,16 +91,21 @@ def build_simple_cnn(input_shape=(128, 128, 3), num_classes=4, name="Simple_CNN"
 # ============================================================
 def build_vae_transfer_classifier(pretrained_encoder, input_shape=(128, 128, 3), num_classes=4, freeze_encoder=False):
     """Builds a classifier on top of the pre-trained VAE latent representations."""
-    inputs = Input(shape=input_shape, name="mri_input")
-    aug = data_augmentation()(inputs)
-
-    # Extract latent mean from pre-trained VAE encoder
-    z_mean, _, _ = pretrained_encoder(aug)
+    # Direct feature extractor from inputs to z_mean (no sampling required for deterministic classification)
+    feature_extractor = keras.Model(
+        inputs=pretrained_encoder.input,
+        outputs=pretrained_encoder.get_layer("z_mean").output,
+        name="vae_feature_extractor"
+    )
 
     if freeze_encoder:
-        pretrained_encoder.trainable = False
+        feature_extractor.trainable = False
 
-    x = layers.BatchNormalization()(z_mean)
+    inputs = Input(shape=input_shape, name="mri_input")
+    aug = data_augmentation()(inputs)
+    features = feature_extractor(aug)
+
+    x = layers.BatchNormalization()(features)
     x = Dense(128, activation="relu")(x)
     x = Dropout(0.4)(x)
     x = Dense(64, activation="relu")(x)

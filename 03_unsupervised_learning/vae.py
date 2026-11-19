@@ -64,6 +64,7 @@ np.random.seed(SEED)
 # ============================================================
 # VAE Components: Sampling Layer
 # ============================================================
+@keras.saving.register_keras_serializable(package="vae")
 class Sampling(layers.Layer):
     """Reparameterization trick: samples z = z_mean + exp(0.5 * z_log_var) * epsilon."""
 
