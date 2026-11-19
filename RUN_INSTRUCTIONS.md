@@ -23,9 +23,10 @@
 | 3 | `02_supervised learning/simple_cnn.py` | `02_.../results/simple_cnn/` | Baseline CNN: **run before cnn_tuning** (it is the comparison baseline) |
 | 4 | `02_supervised learning/cnn_tuning.py` | `02_.../results/cnn_tuning/` | Hyperband search + retrain (several hours locally) |
 | 5 | `03_unsupervised_learning/vae.py` | `03_.../results/vae/` | Unsupervised learning: Variational Autoencoder (VAE) |
-| 6 | `04_pretrained_model_finetuning/model_screening.py` | `04_.../results/model_screening/` | Compares 4 ImageNet models |
-| 7 | `04_pretrained_model_finetuning/pretrained_resnet50_128.py` | `04_.../results/pretrained_resnet50_128/` | Frozen, fine-tuned and from-scratch ResNet50 |
-| 8 | `04_pretrained_model_finetuning/pretrained_resnet50_224.py` | `04_.../results/pretrained_resnet50_224/` | Same at 224x224 (best run on Kaggle) |
+| 6 | `03_unsupervised_learning/vae_downstream_experiments.py` | `03_.../results/vae_downstream/` | Downstream experiments: Transfer learning & Generative augmentation |
+| 7 | `04_pretrained_model_finetuning/model_screening.py` | `04_.../results/model_screening/` | Compares 4 ImageNet models |
+| 8 | `04_pretrained_model_finetuning/pretrained_resnet50_128.py` | `04_.../results/pretrained_resnet50_128/` | Frozen, fine-tuned and from-scratch ResNet50 |
+| 9 | `04_pretrained_model_finetuning/pretrained_resnet50_224.py` | `04_.../results/pretrained_resnet50_224/` | Same at 224x224 (best run on Kaggle) |
 
 Steps 1 and 2 are optional: every model script loads and preprocesses the data itself.
 Steps 5 to 7 download ImageNet weights, so they need an internet connection.
@@ -40,6 +41,7 @@ python "01_data_exploration_preprocessing/preprocessing.py"
 python "02_supervised learning/simple_cnn.py"
 python "02_supervised learning/cnn_tuning.py"
 python "03_unsupervised_learning/vae.py"
+python "03_unsupervised_learning/vae_downstream_experiments.py"
 python "04_pretrained_model_finetuning/model_screening.py"
 python "04_pretrained_model_finetuning/pretrained_resnet50_128.py"
 python "04_pretrained_model_finetuning/pretrained_resnet50_224.py"
@@ -63,6 +65,7 @@ python -u "01_data_exploration_preprocessing/preprocessing.py" 2>&1 | Tee-Object
 python -u "02_supervised learning/simple_cnn.py" 2>&1 | Tee-Object "02_supervised learning/results/simple_cnn/simple_cnn_log.txt"
 python -u "02_supervised learning/cnn_tuning.py" 2>&1 | Tee-Object "02_supervised learning/results/cnn_tuning/cnn_tuning_log.txt"
 python -u "03_unsupervised_learning/vae.py" 2>&1 | Tee-Object "03_unsupervised_learning/results/vae/vae_log.txt"
+python -u "03_unsupervised_learning/vae_downstream_experiments.py" 2>&1 | Tee-Object "03_unsupervised_learning/results/vae_downstream/vae_downstream_log.txt"
 python -u "04_pretrained_model_finetuning/model_screening.py" 2>&1 | Tee-Object "04_pretrained_model_finetuning/results/model_screening/model_screening_log.txt"
 python -u "04_pretrained_model_finetuning/pretrained_resnet50_128.py" 2>&1 | Tee-Object "04_pretrained_model_finetuning/results/pretrained_resnet50_128/resnet50_128_log.txt"
 python -u "04_pretrained_model_finetuning/pretrained_resnet50_224.py" 2>&1 | Tee-Object "04_pretrained_model_finetuning/results/pretrained_resnet50_224/resnet50_224_log.txt"
