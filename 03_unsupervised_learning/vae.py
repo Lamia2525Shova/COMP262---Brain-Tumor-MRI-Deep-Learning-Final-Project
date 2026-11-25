@@ -15,6 +15,7 @@ It performs:
   7. Latent space interpolation between normal and tumor brain scans.
 """
 
+import argparse
 import os
 import sys
 
@@ -311,10 +312,23 @@ def plot_latent_interpolation(encoder, decoder, img1, img2, label1_name, label2_
 # Main Execution Pipeline
 # ============================================================
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Train and evaluate Brain MRI VAE.")
+    parser.add_argument("--beta", type=float, default=beta, help="Weight for KL divergence (default: 1.0)")
+    parser.add_argument("--latent-dim", type=int, default=latent_dim, help="Latent bottleneck dim (default: 64)")
+    parser.add_argument("--epochs", type=int, default=no_epochs, help="Max training epochs (default: 40)")
+    args, _ = parser.parse_known_args()
+
+    beta = args.beta
+    latent_dim = args.latent_dim
+    no_epochs = args.epochs
+    run_tag = f"vae_b{beta}_z{latent_dim}" if (beta != 1.0 or latent_dim != 64) else "vae"
+    results_dir = os.path.join(_here, "results", run_tag)
+    os.makedirs(results_dir, exist_ok=True)
+
     # ------------------------------------------------------------
     # Step 1: Load and Preprocess Data
     # ------------------------------------------------------------
-    section("Step 1: Load and Preprocess the Dataset for Unsupervised Learning")
+    section(f"Step 1: Load and Preprocess the Dataset (Run: {run_tag})")
 
     if not os.path.exists(training_folder_path) or not os.path.exists(testing_folder_path):
         sys.exit(f"[ERROR] Dataset folders not found. Please check '{training_folder_path}' and '{testing_folder_path}'.")
@@ -419,6 +433,13 @@ if __name__ == "__main__":
     metrics_path = os.path.join(results_dir, "vae_evaluation_summary.csv")
     summary_df.to_csv(metrics_path, index=False)
     print(f"\nMetrics summary saved to: {metrics_path}")
+
+    # ponytail: append to shared sweep ledger for fast A/B comparison across runs
+    sweep_path = os.path.join(_here, "results", "vae_hyperparameter_sweep.csv")
+    if os.path.exists(sweep_path):
+        pd.concat([pd.read_csv(sweep_path), summary_df]).drop_duplicates(subset=["Latent Dim", "Beta"], keep="last").to_csv(sweep_path, index=False)
+    else:
+        summary_df.to_csv(sweep_path, index=False)
 
     # ------------------------------------------------------------
     # Step 6: Generate Visualizations & Qualitative Plots
