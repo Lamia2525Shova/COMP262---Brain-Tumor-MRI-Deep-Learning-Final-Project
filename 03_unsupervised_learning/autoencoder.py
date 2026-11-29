@@ -61,6 +61,16 @@ results_dir  = os.path.join(_here, "results", "autoencoder")
 keras.utils.set_random_seed(SEED)
 
 
+def mri_data_augmentation():
+    """Enhanced MRI data augmentation: rotation, translation, zoom, and horizontal flip."""
+    return keras.Sequential([
+        keras.layers.RandomRotation(15 / 360, fill_mode="nearest"),
+        keras.layers.RandomTranslation(0.08, 0.08, fill_mode="nearest"),
+        keras.layers.RandomZoom((-0.1, 0.1), fill_mode="nearest"),
+        keras.layers.RandomFlip("horizontal"),
+    ], name="mri_data_augmentation")
+
+
 # ============================================================
 # Object-Oriented Autoencoder Architecture
 # ============================================================
@@ -107,7 +117,7 @@ class ConvAutoencoder:
     def build_classifier(self, freeze_encoder=True):
         """Build downstream classifier using the pre-trained encoder backbone (Transfer Learning)."""
         clf_inputs = Input(shape=self.input_shape, name="classifier_input")
-        aug = data_augmentation()(clf_inputs)
+        aug = mri_data_augmentation()(clf_inputs)
 
         # Freeze or unfreeze encoder layers based on transfer learning strategy
         self.encoder.trainable = not freeze_encoder
@@ -121,6 +131,18 @@ class ConvAutoencoder:
         mode_name = "Transfer_Frozen" if freeze_encoder else "Transfer_FineTuned"
         self.classifier = Model(clf_inputs, clf_outputs, name=f"Autoencoder_{mode_name}")
         return self.classifier
+
+    def unfreeze_encoder_top(self, unfreeze_from="enc_conv3"):
+        """Unfreeze the top convolutional block of the encoder for Stage 2 fine-tuning."""
+        if self.classifier is None:
+            return
+        encoder = self.classifier.get_layer("encoder")
+        encoder.trainable = True
+        for layer in encoder.layers:
+            if layer.name.startswith(unfreeze_from):
+                layer.trainable = True
+            else:
+                layer.trainable = False
 
     def plot_reconstructions(self, x_test, num_images=8, save_path=None):
         """Plot a grid comparing original test MRI images with their reconstructed counterparts."""
@@ -221,32 +243,76 @@ if __name__ == "__main__":
     )
 
     # ------------------------------------------------------------
-    # Step 4: Transfer Learning - Downstream Classification
+    # Step 4: Transfer Learning - Stage 1 (Frozen Feature Extractor)
     # ------------------------------------------------------------
-    section("Step 4: Transfer Learning - Supervised Classifier with Pre-trained Encoder")
-    # Build classifier using pre-trained encoder weights (Feature Extractor: Frozen backbone)
-    cae.build_classifier(freeze_encoder=True)
+    section("Step 4: Transfer Learning - Stage 1 (Frozen Backbone)")
+    stage1_checkpoint = os.path.join(results_dir, "autoencoder_transfer_classifier_best.keras")
 
-    clf_trainer = ModelTrainer(
+    if os.path.exists(stage1_checkpoint):
+        print(f"Loading Stage 1 trained classifier from {stage1_checkpoint}...")
+        cae.classifier = keras.models.load_model(stage1_checkpoint)
+        stage1_score = cae.classifier.evaluate(x_test, y_test, verbose=0, return_dict=True)
+    else:
+        cae.build_classifier(freeze_encoder=True)
+        clf_trainer = ModelTrainer(
+            model=cae.classifier,
+            model_name="Autoencoder Transfer Classifier",
+            x_train=x_train, y_train=y_train,
+            x_val=x_val,     y_val=y_val,
+            x_test=x_test,   y_test=y_test,
+            class_names=classes,
+            class_weight="balanced",
+            optimizer="adam",
+            loss_function="categorical_crossentropy",
+            metrics=["accuracy"],
+            batch_size=batch_size,
+            no_epochs=clf_epochs,
+            patience=patience,
+            results_dir=results_dir,
+            verbosity=2,
+        )
+        clf_trainer.train()
+        stage1_score, _ = clf_trainer.evaluate()
+
+    print(f"Stage 1 (Frozen Backbone) Test Accuracy: {stage1_score['accuracy']:.2%} | Loss: {stage1_score['loss']:.4f}")
+
+    # ------------------------------------------------------------
+    # Step 5: Transfer Learning - Stage 2 (Fine-Tuning enc_conv3)
+    # ------------------------------------------------------------
+    section("Step 5: Transfer Learning - Stage 2 (Fine-Tuning enc_conv3)")
+    cae.unfreeze_encoder_top(unfreeze_from="enc_conv3")
+
+    finetune_trainer = ModelTrainer(
         model=cae.classifier,
-        model_name="Autoencoder Transfer Classifier",
+        model_name="Autoencoder Finetuned Classifier",
         x_train=x_train, y_train=y_train,
         x_val=x_val,     y_val=y_val,
         x_test=x_test,   y_test=y_test,
         class_names=classes,
         class_weight="balanced",
-        optimizer="adam",
+        optimizer=keras.optimizers.Adam(learning_rate=1e-4),
         loss_function="categorical_crossentropy",
         metrics=["accuracy"],
         batch_size=batch_size,
-        no_epochs=clf_epochs,
+        no_epochs=20,
         patience=patience,
         results_dir=results_dir,
         verbosity=2,
     )
 
-    clf_history = clf_trainer.train()
-    clf_score, clf_predictions = clf_trainer.evaluate()
+    finetune_history = finetune_trainer.train()
+    finetune_score, finetune_predictions = finetune_trainer.evaluate()
+
+    # ------------------------------------------------------------
+    # Step 6: Progression Comparison Summary
+    # ------------------------------------------------------------
+    section("Transfer Learning Progression Comparison")
+    progression_df = pd.DataFrame({
+        "Stage": ["Stage 1: Frozen Encoder", "Stage 2: Fine-Tuned (enc_conv3)"],
+        "Test Accuracy": [f"{stage1_score['accuracy']:.2%}", f"{finetune_score['accuracy']:.2%}"],
+        "Test Loss": [f"{stage1_score['loss']:.4f}", f"{finetune_score['loss']:.4f}"],
+    })
+    show("Autoencoder Transfer Learning Progression", progression_df)
 
     # Free memory
     free_gpu_memory()
