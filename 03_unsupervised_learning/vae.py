@@ -150,14 +150,16 @@ class VAE(keras.Model):
     def metrics(self):
         return [self.total_loss_tracker, self.recon_loss_tracker, self.kl_loss_tracker]
 
-    def call(self, inputs):
-        z_mean, z_log_var, z = self.encoder(inputs)
-        return self.decoder(z)
+    def call(self, inputs, training=False):
+        z_mean, z_log_var, z = self.encoder(inputs, training=training)
+        self._last_latent = (z_mean, z_log_var)
+        return self.decoder(z, training=training)
 
     def compute_loss(self, x=None, y=None, y_pred=None, sample_weight=None):
-        # In unsupervised VAE, target is input image x
-        z_mean, z_log_var, z = self.encoder(x)
-        reconstruction = self.decoder(z)
+        # Reuse the single forward pass from call() to avoid duplicating activations on GPU
+        z_mean, z_log_var = self._last_latent
+        self._last_latent = None
+        reconstruction = y_pred
 
         # Pixel-level Mean Squared Error, scaled to total image elements
         num_pixels = 128 * 128 * 3
@@ -168,9 +170,10 @@ class VAE(keras.Model):
 
         total_loss = recon_loss + self.beta * kl_loss
 
-        self.total_loss_tracker.update_state(total_loss)
-        self.recon_loss_tracker.update_state(recon_loss)
-        self.kl_loss_tracker.update_state(kl_loss)
+        # Detach from autograd graph before metric tracking to prevent GPU memory leaks
+        self.total_loss_tracker.update_state(ops.stop_gradient(total_loss))
+        self.recon_loss_tracker.update_state(ops.stop_gradient(recon_loss))
+        self.kl_loss_tracker.update_state(ops.stop_gradient(kl_loss))
         return total_loss
 
 
