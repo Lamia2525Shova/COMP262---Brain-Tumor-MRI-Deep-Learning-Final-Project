@@ -1,0 +1,2 @@
+Model,Latent Dim,Beta,Test MSE,Test PSNR (dB),Latent Silhouette Score,Latent ARI vs Classes
+Variational Autoencoder (VAE),128,0.1,0.009205,20.36,0.0685,0.143
