@@ -123,3 +123,5 @@ To use a saved model, prepare images the same way as in training:
   feature maps divided by `scale`, standardized with `scaler_mean` / `scaler_scale`, the most likely Gaussian
   (`means`, `covariances`, `weights`), and `mapping` from cluster to class (all stored in `sota_clustering.npz`).
 - Output classes, in order: `glioma`, `meningioma`, `notumor`, `pituitary`.
+
+![alt text](image.png)
