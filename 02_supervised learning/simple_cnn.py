@@ -4,6 +4,7 @@ Created on Thu Nov  5 22:06:09 2026
 
 @author: Haripriya Gounalan
 This script builds, trains and evaluates a simple CNN
+Run (from the project folder):  python -u "02_supervised learning/simple_cnn.py"
 """
 
 import os
