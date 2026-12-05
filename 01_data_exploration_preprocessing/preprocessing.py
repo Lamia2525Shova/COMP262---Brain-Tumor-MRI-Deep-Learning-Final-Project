@@ -6,6 +6,7 @@ Created on Wed Nov  4 15:09:36 2026
 
 This script implements the preprocessing steps for the MRI dataset, including color mode normalization, cropping black margins, 
 resizing images, normalizing pixel values, and one-hot encoding labels. It also provides visualization of the preprocessing results.
+Run (from the project folder):  python -u "01_data_exploration_preprocessing/preprocessing.py"
 """
 import os
 import sys
