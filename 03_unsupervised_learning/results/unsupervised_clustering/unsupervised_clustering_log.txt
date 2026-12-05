@@ -1,0 +1,688 @@
+
+======================================================================
+  Step 1: Load and Preprocess the Data (128x128)
+======================================================================
+    Duplicates removed from ./data/Training/: 171
+    Duplicates removed from ./data/Testing/: 16
+
+  Images
+  ------------------------------------------------------------------
+                                         Images
+    Training (autoencoder + clustering)    4343
+    Validation                             1086
+    Testing                                1584
+
+======================================================================
+  Experiment 1: Raw images - Step 2: Feature Extraction
+======================================================================
+    No feature extraction: the autoencoder learns from the 128x128x3 images
+    Autoencoder input: (128, 128, 3) per image
+
+======================================================================
+  Experiment 1: Raw images - Step 3: Convolutional Autoencoder
+======================================================================
+Model: "Conv_Autoencoder"
++--------------------------------------------------------------------------+
+| Layer (type)                    | Output Shape           |       Param # |
+|---------------------------------+------------------------+---------------|
+| input_layer (InputLayer)        | (None, 128, 128, 3)    |             0 |
+|---------------------------------+------------------------+---------------|
+| conv2d (Conv2D)                 | (None, 64, 64, 32)     |           896 |
+|---------------------------------+------------------------+---------------|
+| conv2d_1 (Conv2D)               | (None, 32, 32, 64)     |        18,496 |
+|---------------------------------+------------------------+---------------|
+| conv2d_2 (Conv2D)               | (None, 16, 16, 128)    |        73,856 |
+|---------------------------------+------------------------+---------------|
+| conv2d_3 (Conv2D)               | (None, 8, 8, 256)      |       295,168 |
+|---------------------------------+------------------------+---------------|
+| conv2d_4 (Conv2D)               | (None, 8, 8, 32)       |        73,760 |
+|---------------------------------+------------------------+---------------|
+| flatten (Flatten)               | (None, 2048)           |             0 |
+|---------------------------------+------------------------+---------------|
+| latent (Dense)                  | (None, 32)             |        65,568 |
+|---------------------------------+------------------------+---------------|
+| dense (Dense)                   | (None, 2048)           |        67,584 |
+|---------------------------------+------------------------+---------------|
+| reshape (Reshape)               | (None, 8, 8, 32)       |             0 |
+|---------------------------------+------------------------+---------------|
+| conv2d_transpose                | (None, 16, 16, 256)    |        73,984 |
+| (Conv2DTranspose)               |                        |               |
+|---------------------------------+------------------------+---------------|
+| conv2d_transpose_1              | (None, 32, 32, 128)    |       295,040 |
+| (Conv2DTranspose)               |                        |               |
+|---------------------------------+------------------------+---------------|
+| conv2d_transpose_2              | (None, 64, 64, 64)     |        73,792 |
+| (Conv2DTranspose)               |                        |               |
+|---------------------------------+------------------------+---------------|
+| conv2d_transpose_3              | (None, 128, 128, 32)   |        18,464 |
+| (Conv2DTranspose)               |                        |               |
+|---------------------------------+------------------------+---------------|
+| conv2d_5 (Conv2D)               | (None, 128, 128, 3)    |           867 |
++--------------------------------------------------------------------------+
+ Total params: 1,057,475 (4.03 MB)
+ Trainable params: 1,057,475 (4.03 MB)
+ Non-trainable params: 0 (0.00 B)
+C:\Vivek\Soft\anaconda3\Lib\site-packages\keras\src\backend\common\backend_utils.py:92: UserWarning: You might experience inconsistencies across backends when calling conv transpose with kernel_size=3, stride=2, dilation_rate=1, padding=same, output_padding=1.
+  warnings.warn(
+Epoch 1/60
+68/68 - 13s - 189ms/step - loss: 0.0464 - val_loss: 0.0244 - learning_rate: 0.0010
+Epoch 2/60
+68/68 - 11s - 164ms/step - loss: 0.0225 - val_loss: 0.0211 - learning_rate: 0.0010
+Epoch 3/60
+68/68 - 11s - 163ms/step - loss: 0.0191 - val_loss: 0.0174 - learning_rate: 0.0010
+Epoch 4/60
+68/68 - 11s - 163ms/step - loss: 0.0163 - val_loss: 0.0155 - learning_rate: 0.0010
+Epoch 5/60
+68/68 - 11s - 162ms/step - loss: 0.0152 - val_loss: 0.0145 - learning_rate: 0.0010
+Epoch 6/60
+68/68 - 11s - 156ms/step - loss: 0.0135 - val_loss: 0.0136 - learning_rate: 0.0010
+Epoch 7/60
+68/68 - 11s - 164ms/step - loss: 0.0128 - val_loss: 0.0129 - learning_rate: 0.0010
+Epoch 8/60
+68/68 - 11s - 168ms/step - loss: 0.0122 - val_loss: 0.0127 - learning_rate: 0.0010
+Epoch 9/60
+68/68 - 13s - 184ms/step - loss: 0.0119 - val_loss: 0.0121 - learning_rate: 0.0010
+Epoch 10/60
+68/68 - 12s - 173ms/step - loss: 0.0116 - val_loss: 0.0119 - learning_rate: 0.0010
+Epoch 11/60
+68/68 - 11s - 158ms/step - loss: 0.0112 - val_loss: 0.0118 - learning_rate: 0.0010
+Epoch 12/60
+68/68 - 12s - 182ms/step - loss: 0.0111 - val_loss: 0.0117 - learning_rate: 0.0010
+Epoch 13/60
+68/68 - 13s - 186ms/step - loss: 0.0109 - val_loss: 0.0114 - learning_rate: 0.0010
+Epoch 14/60
+68/68 - 12s - 183ms/step - loss: 0.0105 - val_loss: 0.0112 - learning_rate: 0.0010
+Epoch 15/60
+68/68 - 12s - 182ms/step - loss: 0.0103 - val_loss: 0.0111 - learning_rate: 0.0010
+Epoch 16/60
+68/68 - 12s - 177ms/step - loss: 0.0106 - val_loss: 0.0111 - learning_rate: 0.0010
+Epoch 17/60
+68/68 - 12s - 170ms/step - loss: 0.0101 - val_loss: 0.0110 - learning_rate: 0.0010
+Epoch 18/60
+68/68 - 12s - 184ms/step - loss: 0.0099 - val_loss: 0.0108 - learning_rate: 0.0010
+Epoch 19/60
+68/68 - 11s - 163ms/step - loss: 0.0099 - val_loss: 0.0114 - learning_rate: 0.0010
+Epoch 20/60
+68/68 - 12s - 173ms/step - loss: 0.0098 - val_loss: 0.0106 - learning_rate: 0.0010
+Epoch 21/60
+68/68 - 12s - 174ms/step - loss: 0.0096 - val_loss: 0.0106 - learning_rate: 0.0010
+Epoch 22/60
+68/68 - 11s - 165ms/step - loss: 0.0095 - val_loss: 0.0106 - learning_rate: 0.0010
+Epoch 23/60
+68/68 - 12s - 172ms/step - loss: 0.0096 - val_loss: 0.0106 - learning_rate: 0.0010
+Epoch 24/60
+68/68 - 12s - 172ms/step - loss: 0.0091 - val_loss: 0.0103 - learning_rate: 5.0000e-04
+Epoch 25/60
+68/68 - 12s - 170ms/step - loss: 0.0090 - val_loss: 0.0103 - learning_rate: 5.0000e-04
+Epoch 26/60
+68/68 - 12s - 172ms/step - loss: 0.0090 - val_loss: 0.0103 - learning_rate: 5.0000e-04
+Epoch 27/60
+68/68 - 12s - 172ms/step - loss: 0.0089 - val_loss: 0.0102 - learning_rate: 5.0000e-04
+Epoch 28/60
+68/68 - 12s - 181ms/step - loss: 0.0088 - val_loss: 0.0102 - learning_rate: 2.5000e-04
+Epoch 29/60
+68/68 - 13s - 198ms/step - loss: 0.0087 - val_loss: 0.0102 - learning_rate: 2.5000e-04
+Epoch 30/60
+68/68 - 13s - 190ms/step - loss: 0.0087 - val_loss: 0.0102 - learning_rate: 2.5000e-04
+Epoch 31/60
+68/68 - 13s - 187ms/step - loss: 0.0087 - val_loss: 0.0101 - learning_rate: 2.5000e-04
+Epoch 32/60
+68/68 - 13s - 188ms/step - loss: 0.0086 - val_loss: 0.0101 - learning_rate: 1.2500e-04
+Epoch 33/60
+68/68 - 13s - 189ms/step - loss: 0.0086 - val_loss: 0.0101 - learning_rate: 1.2500e-04
+Epoch 34/60
+68/68 - 13s - 198ms/step - loss: 0.0086 - val_loss: 0.0101 - learning_rate: 1.2500e-04
+Epoch 35/60
+68/68 - 13s - 191ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 6.2500e-05
+Epoch 36/60
+68/68 - 16s - 240ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 6.2500e-05
+Epoch 37/60
+68/68 - 33s - 485ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 6.2500e-05
+Epoch 38/60
+68/68 - 32s - 464ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 3.1250e-05
+Epoch 39/60
+68/68 - 31s - 451ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 3.1250e-05
+Epoch 40/60
+68/68 - 40s - 594ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 3.1250e-05
+Epoch 41/60
+68/68 - 42s - 624ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 1.5625e-05
+Epoch 42/60
+68/68 - 51s - 746ms/step - loss: 0.0085 - val_loss: 0.0101 - learning_rate: 1.5625e-05
+Epoch 43/60
+68/68 - 48s - 702ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.5625e-05
+Epoch 44/60
+68/68 - 42s - 622ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 7.8125e-06
+Epoch 45/60
+68/68 - 39s - 580ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 7.8125e-06
+Epoch 46/60
+68/68 - 58s - 859ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 7.8125e-06
+Epoch 47/60
+68/68 - 60s - 885ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 3.9063e-06
+Epoch 48/60
+68/68 - 63s - 929ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 3.9063e-06
+Epoch 49/60
+68/68 - 66s - 976ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 3.9063e-06
+Epoch 50/60
+68/68 - 65s - 962ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.9531e-06
+Epoch 51/60
+68/68 - 61s - 892ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.9531e-06
+Epoch 52/60
+68/68 - 63s - 933ms/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.9531e-06
+Epoch 53/60
+68/68 - 84s - 1s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+Epoch 54/60
+68/68 - 88s - 1s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+Epoch 55/60
+68/68 - 89s - 1s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+Epoch 56/60
+68/68 - 92s - 1s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+Epoch 57/60
+68/68 - 124s - 2s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+Epoch 58/60
+68/68 - 103s - 2s/step - loss: 0.0084 - val_loss: 0.0101 - learning_rate: 1.0000e-06
+
+======================================================================
+  Experiment 1: Raw images - Step 4-5: Gaussian Mixture Clustering and Evaluation
+======================================================================
+
+  Experiment 1: Raw images
+  ------------------------------------------------------------------
+                  Labels in features  AE val loss  Val accuracy  Val macro F1  Silhouette  Test ARI  Test NMI  Test accuracy  Test macro F1
+    1. Raw images                 no       0.0101        0.3692        0.3656      0.0622    0.1741    0.2475         0.4293          0.427
+
+======================================================================
+  Experiment 2: ResNet50 ImageNet (frozen) - Step 2: Feature Extraction
+======================================================================
+    Backbone: imagenet
+    Autoencoder input: (4, 4, 2048) per image
+
+======================================================================
+  Experiment 2: ResNet50 ImageNet (frozen) - Step 3: Convolutional Autoencoder
+======================================================================
+Model: "Conv_Autoencoder"
++--------------------------------------------------------------------------+
+| Layer (type)                    | Output Shape           |       Param # |
+|---------------------------------+------------------------+---------------|
+| input_layer (InputLayer)        | (None, 4, 4, 2048)     |             0 |
+|---------------------------------+------------------------+---------------|
+| conv2d (Conv2D)                 | (None, 4, 4, 512)      |     1,049,088 |
+|---------------------------------+------------------------+---------------|
+| conv2d_1 (Conv2D)               | (None, 4, 4, 128)      |       589,952 |
+|---------------------------------+------------------------+---------------|
+| conv2d_2 (Conv2D)               | (None, 4, 4, 32)       |        36,896 |
+|---------------------------------+------------------------+---------------|
+| flatten (Flatten)               | (None, 512)            |             0 |
+|---------------------------------+------------------------+---------------|
+| latent (Dense)                  | (None, 32)             |        16,416 |
+|---------------------------------+------------------------+---------------|
+| dense (Dense)                   | (None, 512)            |        16,896 |
+|---------------------------------+------------------------+---------------|
+| reshape (Reshape)               | (None, 4, 4, 32)       |             0 |
+|---------------------------------+------------------------+---------------|
+| conv2d_3 (Conv2D)               | (None, 4, 4, 128)      |        36,992 |
+|---------------------------------+------------------------+---------------|
+| conv2d_4 (Conv2D)               | (None, 4, 4, 512)      |       590,336 |
+|---------------------------------+------------------------+---------------|
+| conv2d_5 (Conv2D)               | (None, 4, 4, 2048)     |     1,050,624 |
++--------------------------------------------------------------------------+
+ Total params: 3,387,200 (12.92 MB)
+ Trainable params: 3,387,200 (12.92 MB)
+ Non-trainable params: 0 (0.00 B)
+Epoch 1/60
+68/68 - 5s - 76ms/step - loss: 0.0086 - val_loss: 0.0072 - learning_rate: 0.0010
+Epoch 2/60
+68/68 - 4s - 62ms/step - loss: 0.0067 - val_loss: 0.0061 - learning_rate: 0.0010
+Epoch 3/60
+68/68 - 5s - 72ms/step - loss: 0.0058 - val_loss: 0.0054 - learning_rate: 0.0010
+Epoch 4/60
+68/68 - 5s - 68ms/step - loss: 0.0052 - val_loss: 0.0050 - learning_rate: 0.0010
+Epoch 5/60
+68/68 - 4s - 63ms/step - loss: 0.0049 - val_loss: 0.0047 - learning_rate: 0.0010
+Epoch 6/60
+68/68 - 4s - 66ms/step - loss: 0.0046 - val_loss: 0.0045 - learning_rate: 0.0010
+Epoch 7/60
+68/68 - 5s - 74ms/step - loss: 0.0044 - val_loss: 0.0043 - learning_rate: 0.0010
+Epoch 8/60
+68/68 - 4s - 63ms/step - loss: 0.0042 - val_loss: 0.0042 - learning_rate: 0.0010
+Epoch 9/60
+68/68 - 6s - 82ms/step - loss: 0.0041 - val_loss: 0.0041 - learning_rate: 0.0010
+Epoch 10/60
+68/68 - 6s - 92ms/step - loss: 0.0039 - val_loss: 0.0040 - learning_rate: 0.0010
+Epoch 11/60
+68/68 - 7s - 103ms/step - loss: 0.0038 - val_loss: 0.0039 - learning_rate: 0.0010
+Epoch 12/60
+68/68 - 7s - 106ms/step - loss: 0.0037 - val_loss: 0.0038 - learning_rate: 0.0010
+Epoch 13/60
+68/68 - 7s - 100ms/step - loss: 0.0037 - val_loss: 0.0038 - learning_rate: 0.0010
+Epoch 14/60
+68/68 - 7s - 101ms/step - loss: 0.0036 - val_loss: 0.0038 - learning_rate: 0.0010
+Epoch 15/60
+68/68 - 6s - 90ms/step - loss: 0.0035 - val_loss: 0.0037 - learning_rate: 0.0010
+Epoch 16/60
+68/68 - 12s - 174ms/step - loss: 0.0034 - val_loss: 0.0037 - learning_rate: 0.0010
+Epoch 17/60
+68/68 - 8s - 124ms/step - loss: 0.0034 - val_loss: 0.0036 - learning_rate: 0.0010
+Epoch 18/60
+68/68 - 7s - 103ms/step - loss: 0.0033 - val_loss: 0.0036 - learning_rate: 0.0010
+Epoch 19/60
+68/68 - 5s - 79ms/step - loss: 0.0033 - val_loss: 0.0035 - learning_rate: 0.0010
+Epoch 20/60
+68/68 - 5s - 72ms/step - loss: 0.0032 - val_loss: 0.0035 - learning_rate: 0.0010
+Epoch 21/60
+68/68 - 5s - 68ms/step - loss: 0.0032 - val_loss: 0.0035 - learning_rate: 0.0010
+Epoch 22/60
+68/68 - 6s - 88ms/step - loss: 0.0032 - val_loss: 0.0035 - learning_rate: 0.0010
+Epoch 23/60
+68/68 - 5s - 81ms/step - loss: 0.0030 - val_loss: 0.0034 - learning_rate: 5.0000e-04
+Epoch 24/60
+68/68 - 6s - 93ms/step - loss: 0.0030 - val_loss: 0.0034 - learning_rate: 5.0000e-04
+Epoch 25/60
+68/68 - 8s - 122ms/step - loss: 0.0030 - val_loss: 0.0034 - learning_rate: 5.0000e-04
+Epoch 26/60
+68/68 - 11s - 158ms/step - loss: 0.0030 - val_loss: 0.0034 - learning_rate: 5.0000e-04
+Epoch 27/60
+68/68 - 10s - 142ms/step - loss: 0.0029 - val_loss: 0.0034 - learning_rate: 2.5000e-04
+Epoch 28/60
+68/68 - 11s - 167ms/step - loss: 0.0029 - val_loss: 0.0033 - learning_rate: 2.5000e-04
+Epoch 29/60
+68/68 - 6s - 84ms/step - loss: 0.0029 - val_loss: 0.0033 - learning_rate: 2.5000e-04
+Epoch 30/60
+68/68 - 6s - 85ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.2500e-04
+Epoch 31/60
+68/68 - 6s - 87ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.2500e-04
+Epoch 32/60
+68/68 - 6s - 89ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.2500e-04
+Epoch 33/60
+68/68 - 7s - 103ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 6.2500e-05
+Epoch 34/60
+68/68 - 6s - 83ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 6.2500e-05
+Epoch 35/60
+68/68 - 5s - 80ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 6.2500e-05
+Epoch 36/60
+68/68 - 6s - 87ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.1250e-05
+Epoch 37/60
+68/68 - 7s - 102ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.1250e-05
+Epoch 38/60
+68/68 - 7s - 99ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.1250e-05
+Epoch 39/60
+68/68 - 6s - 82ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.5625e-05
+Epoch 40/60
+68/68 - 6s - 86ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.5625e-05
+Epoch 41/60
+68/68 - 6s - 87ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.5625e-05
+Epoch 42/60
+68/68 - 7s - 103ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 7.8125e-06
+Epoch 43/60
+68/68 - 7s - 97ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 7.8125e-06
+Epoch 44/60
+68/68 - 26s - 390ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 7.8125e-06
+Epoch 45/60
+68/68 - 8s - 119ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.9063e-06
+Epoch 46/60
+68/68 - 8s - 113ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.9063e-06
+Epoch 47/60
+68/68 - 8s - 114ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 3.9063e-06
+Epoch 48/60
+68/68 - 9s - 125ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.9531e-06
+Epoch 49/60
+68/68 - 12s - 176ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.9531e-06
+Epoch 50/60
+68/68 - 7s - 105ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.9531e-06
+Epoch 51/60
+68/68 - 7s - 109ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 52/60
+68/68 - 8s - 112ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 53/60
+68/68 - 7s - 104ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 54/60
+68/68 - 6s - 92ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 55/60
+68/68 - 5s - 70ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 56/60
+68/68 - 7s - 101ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 57/60
+68/68 - 7s - 105ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 58/60
+68/68 - 8s - 117ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 59/60
+68/68 - 10s - 151ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+Epoch 60/60
+68/68 - 8s - 111ms/step - loss: 0.0028 - val_loss: 0.0033 - learning_rate: 1.0000e-06
+
+======================================================================
+  Experiment 2: ResNet50 ImageNet (frozen) - Step 4-5: Gaussian Mixture Clustering and Evaluation
+======================================================================
+
+  Experiment 2: ResNet50 ImageNet (frozen)
+  ------------------------------------------------------------------
+                                  Labels in features  AE val loss  Val accuracy  Val macro F1  Silhouette  Test ARI  Test NMI  Test accuracy  Test macro F1
+    2. ResNet50 ImageNet (frozen)                 no       0.0033        0.4751        0.4824      0.1107    0.2667    0.2821         0.4659         0.4524
+
+======================================================================
+  Experiment 3: ResNet50 fine-tuned (baseline) - Step 2: Feature Extraction
+======================================================================
+    Backbone: 04_pretrained_model_finetuning\results\pretrained_resnet50_128\resnet50_stage2_fine_tuned_best.keras
+    Autoencoder input: (4, 4, 2048) per image
+
+======================================================================
+  Experiment 3: ResNet50 fine-tuned (baseline) - Step 3: Convolutional Autoencoder
+======================================================================
+Epoch 1/60
+68/68 - 5s - 77ms/step - loss: 0.0113 - val_loss: 0.0104 - learning_rate: 0.0010
+Epoch 2/60
+68/68 - 5s - 78ms/step - loss: 0.0101 - val_loss: 0.0095 - learning_rate: 0.0010
+Epoch 3/60
+68/68 - 6s - 87ms/step - loss: 0.0092 - val_loss: 0.0086 - learning_rate: 0.0010
+Epoch 4/60
+68/68 - 6s - 87ms/step - loss: 0.0085 - val_loss: 0.0081 - learning_rate: 0.0010
+Epoch 5/60
+68/68 - 6s - 94ms/step - loss: 0.0081 - val_loss: 0.0078 - learning_rate: 0.0010
+Epoch 6/60
+68/68 - 6s - 81ms/step - loss: 0.0078 - val_loss: 0.0076 - learning_rate: 0.0010
+Epoch 7/60
+68/68 - 5s - 71ms/step - loss: 0.0075 - val_loss: 0.0074 - learning_rate: 0.0010
+Epoch 8/60
+68/68 - 5s - 67ms/step - loss: 0.0073 - val_loss: 0.0072 - learning_rate: 0.0010
+Epoch 9/60
+68/68 - 4s - 63ms/step - loss: 0.0071 - val_loss: 0.0071 - learning_rate: 0.0010
+Epoch 10/60
+68/68 - 5s - 79ms/step - loss: 0.0069 - val_loss: 0.0070 - learning_rate: 0.0010
+Epoch 11/60
+68/68 - 5s - 73ms/step - loss: 0.0068 - val_loss: 0.0069 - learning_rate: 0.0010
+Epoch 12/60
+68/68 - 5s - 66ms/step - loss: 0.0066 - val_loss: 0.0068 - learning_rate: 0.0010
+Epoch 13/60
+68/68 - 5s - 71ms/step - loss: 0.0065 - val_loss: 0.0067 - learning_rate: 0.0010
+Epoch 14/60
+68/68 - 4s - 62ms/step - loss: 0.0064 - val_loss: 0.0067 - learning_rate: 0.0010
+Epoch 15/60
+68/68 - 6s - 81ms/step - loss: 0.0063 - val_loss: 0.0066 - learning_rate: 0.0010
+Epoch 16/60
+68/68 - 5s - 67ms/step - loss: 0.0062 - val_loss: 0.0066 - learning_rate: 0.0010
+Epoch 17/60
+68/68 - 5s - 68ms/step - loss: 0.0061 - val_loss: 0.0065 - learning_rate: 0.0010
+Epoch 18/60
+68/68 - 6s - 86ms/step - loss: 0.0060 - val_loss: 0.0065 - learning_rate: 0.0010
+Epoch 19/60
+68/68 - 8s - 125ms/step - loss: 0.0060 - val_loss: 0.0065 - learning_rate: 0.0010
+Epoch 20/60
+68/68 - 11s - 169ms/step - loss: 0.0059 - val_loss: 0.0064 - learning_rate: 0.0010
+Epoch 21/60
+68/68 - 16s - 230ms/step - loss: 0.0058 - val_loss: 0.0064 - learning_rate: 0.0010
+Epoch 22/60
+68/68 - 11s - 162ms/step - loss: 0.0058 - val_loss: 0.0064 - learning_rate: 0.0010
+Epoch 23/60
+68/68 - 9s - 139ms/step - loss: 0.0057 - val_loss: 0.0064 - learning_rate: 0.0010
+Epoch 24/60
+68/68 - 10s - 150ms/step - loss: 0.0055 - val_loss: 0.0063 - learning_rate: 5.0000e-04
+Epoch 25/60
+68/68 - 12s - 179ms/step - loss: 0.0054 - val_loss: 0.0063 - learning_rate: 5.0000e-04
+Epoch 26/60
+68/68 - 7s - 106ms/step - loss: 0.0054 - val_loss: 0.0063 - learning_rate: 5.0000e-04
+Epoch 27/60
+68/68 - 14s - 203ms/step - loss: 0.0054 - val_loss: 0.0063 - learning_rate: 5.0000e-04
+Epoch 28/60
+68/68 - 8s - 119ms/step - loss: 0.0053 - val_loss: 0.0062 - learning_rate: 2.5000e-04
+Epoch 29/60
+68/68 - 8s - 111ms/step - loss: 0.0053 - val_loss: 0.0062 - learning_rate: 2.5000e-04
+Epoch 30/60
+68/68 - 12s - 177ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 2.5000e-04
+Epoch 31/60
+68/68 - 9s - 134ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 1.2500e-04
+Epoch 32/60
+68/68 - 7s - 110ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 1.2500e-04
+Epoch 33/60
+68/68 - 7s - 102ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 1.2500e-04
+Epoch 34/60
+68/68 - 8s - 124ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 6.2500e-05
+Epoch 35/60
+68/68 - 11s - 162ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 6.2500e-05
+Epoch 36/60
+68/68 - 8s - 119ms/step - loss: 0.0052 - val_loss: 0.0062 - learning_rate: 6.2500e-05
+Epoch 37/60
+68/68 - 7s - 96ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 3.1250e-05
+Epoch 38/60
+68/68 - 8s - 114ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 3.1250e-05
+Epoch 39/60
+68/68 - 9s - 126ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 3.1250e-05
+Epoch 40/60
+68/68 - 9s - 132ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 1.5625e-05
+Epoch 41/60
+68/68 - 7s - 103ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 1.5625e-05
+Epoch 42/60
+68/68 - 7s - 105ms/step - loss: 0.0051 - val_loss: 0.0062 - learning_rate: 1.5625e-05
+
+======================================================================
+  Experiment 3: ResNet50 fine-tuned (baseline) - Step 4-5: Gaussian Mixture Clustering and Evaluation
+======================================================================
+
+  Experiment 3: ResNet50 fine-tuned (baseline)
+  ------------------------------------------------------------------
+                                      Labels in features  AE val loss  Val accuracy  Val macro F1  Silhouette  Test ARI  Test NMI  Test accuracy  Test macro F1
+    3. ResNet50 fine-tuned (baseline)      backbone only       0.0062        0.6105        0.6111      0.0765      0.39    0.4252         0.6218         0.6115
+
+======================================================================
+  Experiment 4: ResNet50 SOTA (tuned) - Step 2: Feature Extraction
+======================================================================
+    Backbone: 04_pretrained_model_finetuning\results\pretrained_resnet50_128_tuning\resnet50_tuned_best.keras
+C:\Vivek\Soft\anaconda3\Lib\site-packages\keras\src\saving\saving_lib.py:797: UserWarning: Skipping variable loading for optimizer 'adamw', because it has 238 variables whereas the saved optimizer has 2 variables. 
+  saveable.load_own_variables(weights_store.get(inner_path))
+    Autoencoder input: (4, 4, 2048) per image
+
+======================================================================
+  Experiment 4: ResNet50 SOTA (tuned) - Step 3: Convolutional Autoencoder
+======================================================================
+Epoch 1/60
+68/68 - 4s - 55ms/step - loss: 0.0110 - val_loss: 0.0096 - learning_rate: 0.0010
+Epoch 2/60
+68/68 - 4s - 57ms/step - loss: 0.0089 - val_loss: 0.0079 - learning_rate: 0.0010
+Epoch 3/60
+68/68 - 4s - 64ms/step - loss: 0.0078 - val_loss: 0.0073 - learning_rate: 0.0010
+Epoch 4/60
+68/68 - 4s - 59ms/step - loss: 0.0073 - val_loss: 0.0069 - learning_rate: 0.0010
+Epoch 5/60
+68/68 - 4s - 53ms/step - loss: 0.0068 - val_loss: 0.0065 - learning_rate: 0.0010
+Epoch 6/60
+68/68 - 5s - 76ms/step - loss: 0.0065 - val_loss: 0.0063 - learning_rate: 0.0010
+Epoch 7/60
+68/68 - 5s - 75ms/step - loss: 0.0062 - val_loss: 0.0061 - learning_rate: 0.0010
+Epoch 8/60
+68/68 - 5s - 76ms/step - loss: 0.0060 - val_loss: 0.0059 - learning_rate: 0.0010
+Epoch 9/60
+68/68 - 5s - 66ms/step - loss: 0.0058 - val_loss: 0.0058 - learning_rate: 0.0010
+Epoch 10/60
+68/68 - 6s - 86ms/step - loss: 0.0057 - val_loss: 0.0056 - learning_rate: 0.0010
+Epoch 11/60
+68/68 - 5s - 80ms/step - loss: 0.0055 - val_loss: 0.0056 - learning_rate: 0.0010
+Epoch 12/60
+68/68 - 5s - 68ms/step - loss: 0.0054 - val_loss: 0.0055 - learning_rate: 0.0010
+Epoch 13/60
+68/68 - 5s - 66ms/step - loss: 0.0053 - val_loss: 0.0054 - learning_rate: 0.0010
+Epoch 14/60
+68/68 - 4s - 64ms/step - loss: 0.0052 - val_loss: 0.0054 - learning_rate: 0.0010
+Epoch 15/60
+68/68 - 5s - 71ms/step - loss: 0.0051 - val_loss: 0.0054 - learning_rate: 0.0010
+Epoch 16/60
+68/68 - 5s - 66ms/step - loss: 0.0050 - val_loss: 0.0053 - learning_rate: 0.0010
+Epoch 17/60
+68/68 - 9s - 127ms/step - loss: 0.0050 - val_loss: 0.0052 - learning_rate: 0.0010
+Epoch 18/60
+68/68 - 7s - 96ms/step - loss: 0.0049 - val_loss: 0.0052 - learning_rate: 0.0010
+Epoch 19/60
+68/68 - 6s - 81ms/step - loss: 0.0048 - val_loss: 0.0052 - learning_rate: 0.0010
+Epoch 20/60
+68/68 - 5s - 77ms/step - loss: 0.0048 - val_loss: 0.0051 - learning_rate: 0.0010
+Epoch 21/60
+68/68 - 5s - 72ms/step - loss: 0.0047 - val_loss: 0.0051 - learning_rate: 0.0010
+Epoch 22/60
+68/68 - 5s - 75ms/step - loss: 0.0047 - val_loss: 0.0051 - learning_rate: 0.0010
+Epoch 23/60
+68/68 - 10s - 151ms/step - loss: 0.0045 - val_loss: 0.0050 - learning_rate: 5.0000e-04
+Epoch 24/60
+68/68 - 9s - 139ms/step - loss: 0.0044 - val_loss: 0.0049 - learning_rate: 5.0000e-04
+Epoch 25/60
+68/68 - 12s - 174ms/step - loss: 0.0044 - val_loss: 0.0049 - learning_rate: 5.0000e-04
+Epoch 26/60
+68/68 - 9s - 136ms/step - loss: 0.0044 - val_loss: 0.0049 - learning_rate: 5.0000e-04
+Epoch 27/60
+68/68 - 7s - 108ms/step - loss: 0.0043 - val_loss: 0.0049 - learning_rate: 2.5000e-04
+Epoch 28/60
+68/68 - 9s - 126ms/step - loss: 0.0043 - val_loss: 0.0049 - learning_rate: 2.5000e-04
+Epoch 29/60
+68/68 - 8s - 118ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 2.5000e-04
+Epoch 30/60
+68/68 - 7s - 100ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 1.2500e-04
+Epoch 31/60
+68/68 - 6s - 86ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 1.2500e-04
+Epoch 32/60
+68/68 - 6s - 88ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 1.2500e-04
+Epoch 33/60
+68/68 - 6s - 88ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 6.2500e-05
+Epoch 34/60
+68/68 - 9s - 129ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 6.2500e-05
+Epoch 35/60
+68/68 - 12s - 172ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 6.2500e-05
+Epoch 36/60
+68/68 - 7s - 100ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 3.1250e-05
+Epoch 37/60
+68/68 - 7s - 100ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 3.1250e-05
+Epoch 38/60
+68/68 - 7s - 100ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 3.1250e-05
+Epoch 39/60
+68/68 - 6s - 95ms/step - loss: 0.0042 - val_loss: 0.0049 - learning_rate: 3.1250e-05
+Epoch 40/60
+68/68 - 6s - 85ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 3.1250e-05
+Epoch 41/60
+68/68 - 5s - 74ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.5625e-05
+Epoch 42/60
+68/68 - 5s - 71ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.5625e-05
+Epoch 43/60
+68/68 - 5s - 77ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.5625e-05
+Epoch 44/60
+68/68 - 5s - 81ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 7.8125e-06
+Epoch 45/60
+68/68 - 5s - 70ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 7.8125e-06
+Epoch 46/60
+68/68 - 5s - 80ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 7.8125e-06
+Epoch 47/60
+68/68 - 6s - 87ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 3.9063e-06
+Epoch 48/60
+68/68 - 6s - 87ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 3.9063e-06
+Epoch 49/60
+68/68 - 6s - 88ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 3.9063e-06
+Epoch 50/60
+68/68 - 6s - 82ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.9531e-06
+Epoch 51/60
+68/68 - 6s - 83ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.9531e-06
+Epoch 52/60
+68/68 - 5s - 74ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.9531e-06
+Epoch 53/60
+68/68 - 6s - 83ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 54/60
+68/68 - 5s - 80ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 55/60
+68/68 - 6s - 93ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 56/60
+68/68 - 6s - 93ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 57/60
+68/68 - 6s - 82ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 58/60
+68/68 - 6s - 86ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 59/60
+68/68 - 6s - 89ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+Epoch 60/60
+68/68 - 7s - 101ms/step - loss: 0.0041 - val_loss: 0.0049 - learning_rate: 1.0000e-06
+
+======================================================================
+  Experiment 4: ResNet50 SOTA (tuned) - Step 4-5: Gaussian Mixture Clustering and Evaluation
+======================================================================
+
+  Experiment 4: ResNet50 SOTA (tuned)
+  ------------------------------------------------------------------
+                             Labels in features  AE val loss  Val accuracy  Val macro F1  Silhouette  Test ARI  Test NMI  Test accuracy  Test macro F1
+    4. ResNet50 SOTA (tuned)      backbone only       0.0049        0.9503        0.9505       0.112    0.8296      0.81         0.9293         0.9273
+
+======================================================================
+  Summary: autoencoder + Gaussian Mixture with four feature sources (test set)
+======================================================================
+
+  Experiments
+  ------------------------------------------------------------------
+                                      Labels in features  AE val loss  Val accuracy  Val macro F1  Silhouette  Test ARI  Test NMI  Test accuracy  Test macro F1
+    1. Raw images                                     no       0.0101        0.3692        0.3656      0.0622    0.1741    0.2475         0.4293         0.4270
+    2. ResNet50 ImageNet (frozen)                     no       0.0033        0.4751        0.4824      0.1107    0.2667    0.2821         0.4659         0.4524
+    3. ResNet50 fine-tuned (baseline)      backbone only       0.0062        0.6105        0.6111      0.0765    0.3900    0.4252         0.6218         0.6115
+    4. ResNet50 SOTA (tuned)               backbone only       0.0049        0.9503        0.9505      0.1120    0.8296    0.8100         0.9293         0.9273
+
+    Best experiment (highest validation macro F1): Experiment 4: ResNet50 SOTA (tuned)
+
+Experiment 1: Raw images Confusion Matrix:
+ [[102  79  29 176]
+ [ 85 174   7 132]
+ [  3 234 163   0]
+ [123   4  32 241]]
+
+Experiment 1: Raw images Classification Report (test set):
+               precision    recall  f1-score   support
+
+      glioma      0.326     0.264     0.292       386
+  meningioma      0.354     0.437     0.391       398
+     notumor      0.706     0.407     0.517       400
+   pituitary      0.439     0.603     0.508       400
+
+    accuracy                          0.429      1584
+   macro avg      0.456     0.428     0.427      1584
+weighted avg      0.457     0.429     0.428      1584
+
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\03_unsupervised_learning\unsupervised_clustering.py:215: FutureWarning: compatibility_layout was not set, so UMAP is using the legacy (0.5.x) nearest-neighbor, initialization and layout pipeline. In a future release the default will change to compatibility_layout=False, which uses recursive initialization and the Adam optimizer and produces different embeddings. Set compatibility_layout=True to keep the current behavior and silence this warning, or compatibility_layout=False (or optimizer='adam') to adopt the new behavior now.
+  points = UMAP(n_components=2, n_neighbors=30, min_dist=0.1, random_state=SEED).fit(
+C:\Vivek\Soft\anaconda3\Lib\site-packages\umap\umap_.py:3099: UserWarning: n_jobs value -1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(
+
+Experiment 2: ResNet50 ImageNet (frozen) Confusion Matrix:
+ [[129 137  33  87]
+ [136 126  45  91]
+ [ 13   5 382   0]
+ [124 170   5 101]]
+
+Experiment 2: ResNet50 ImageNet (frozen) Classification Report (test set):
+               precision    recall  f1-score   support
+
+      glioma      0.321     0.334     0.327       386
+  meningioma      0.288     0.317     0.301       398
+     notumor      0.822     0.955     0.883       400
+   pituitary      0.362     0.253     0.297       400
+
+    accuracy                          0.466      1584
+   macro avg      0.448     0.465     0.452      1584
+weighted avg      0.449     0.466     0.454      1584
+
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\03_unsupervised_learning\unsupervised_clustering.py:215: FutureWarning: compatibility_layout was not set, so UMAP is using the legacy (0.5.x) nearest-neighbor, initialization and layout pipeline. In a future release the default will change to compatibility_layout=False, which uses recursive initialization and the Adam optimizer and produces different embeddings. Set compatibility_layout=True to keep the current behavior and silence this warning, or compatibility_layout=False (or optimizer='adam') to adopt the new behavior now.
+  points = UMAP(n_components=2, n_neighbors=30, min_dist=0.1, random_state=SEED).fit(
+C:\Vivek\Soft\anaconda3\Lib\site-packages\umap\umap_.py:3099: UserWarning: n_jobs value -1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(
+
+Experiment 4: ResNet50 SOTA (tuned) Confusion Matrix:
+ [[301  63  15   7]
+ [  3 380   5  10]
+ [  0   2 398   0]
+ [  5   2   0 393]]
+
+Experiment 4: ResNet50 SOTA (tuned) Classification Report (test set):
+               precision    recall  f1-score   support
+
+      glioma      0.974     0.780     0.866       386
+  meningioma      0.850     0.955     0.899       398
+     notumor      0.952     0.995     0.973       400
+   pituitary      0.959     0.983     0.970       400
+
+    accuracy                          0.929      1584
+   macro avg      0.934     0.928     0.927      1584
+weighted avg      0.933     0.929     0.928      1584
+
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\03_unsupervised_learning\unsupervised_clustering.py:215: FutureWarning: compatibility_layout was not set, so UMAP is using the legacy (0.5.x) nearest-neighbor, initialization and layout pipeline. In a future release the default will change to compatibility_layout=False, which uses recursive initialization and the Adam optimizer and produces different embeddings. Set compatibility_layout=True to keep the current behavior and silence this warning, or compatibility_layout=False (or optimizer='adam') to adopt the new behavior now.
+  points = UMAP(n_components=2, n_neighbors=30, min_dist=0.1, random_state=SEED).fit(
+C:\Vivek\Soft\anaconda3\Lib\site-packages\umap\umap_.py:3099: UserWarning: n_jobs value -1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(
+
+Total time: 54.8 min
