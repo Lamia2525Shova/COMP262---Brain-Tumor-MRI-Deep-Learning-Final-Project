@@ -1,0 +1,373 @@
+
+======================================================================
+  Step 1: Load the Dataset (Kaggle Brain Tumor MRI)
+======================================================================
+
+  Image files per class (before preprocessing)
+  ------------------------------------------------------------------
+                Train  Test
+    glioma       1400   400
+    meningioma   1400   400
+    notumor      1400   400
+    pituitary    1400   400
+    Total        5600  1600
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+======================================================================
+  Step 2: Preprocessing
+======================================================================
+    1. Duplicates        : MD5 fingerprint      -> byte-for-byte identical files removed
+    2. Mixed color modes : cv2.imread()         -> every file becomes 3-channel
+    3. BGR channel order : cv2.cvtColor()       -> RGB
+    4. Black margins     : crop_img()           -> cropped to the brain region
+    5. Different sizes   : cv2.resize()         -> 128 x 128 (CNN) or 224 x 224 (ResNet50)
+    6. Pixel scaling     : / 255 (CNN) or preprocess_input() (ResNet50's ImageNet scaling)
+    7. Split             : stratified 80 / 20 train / validation split of the training images (seed 42)
+
+  Duplicate files removed per class
+  ------------------------------------------------------------------
+                Train  Test
+    glioma          0    14
+    meningioma     14     2
+    notumor       119     0
+    pituitary      38     0
+    Total         171    16
+
+    Removed training images (171; also saved to removed_duplicate_train_images.csv):
+      meningioma/Tr-me_1242.jpg         copy of meningioma/Tr-aug-me_90.jpg
+      meningioma/Tr-me_1274.jpg         copy of meningioma/Tr-aug-me_98.jpg
+      meningioma/Tr-me_1295.jpg         copy of meningioma/Tr-aug-me_95.jpg
+      meningioma/Tr-me_219.jpg          copy of meningioma/Tr-me_1094.jpg
+      meningioma/Tr-me_245.jpg          copy of meningioma/Tr-aug-me_91.jpg
+      meningioma/Tr-me_268.jpg          copy of meningioma/Tr-aug-me_92.jpg
+      meningioma/Tr-me_532.jpg          copy of meningioma/Tr-aug-me_97.jpg
+      meningioma/Tr-me_534.jpg          copy of meningioma/Tr-me_339.jpg
+      meningioma/Tr-me_561.jpg          copy of meningioma/Tr-me_432.jpg
+      meningioma/Tr-me_726.jpg          copy of meningioma/Tr-me_543.jpg
+      meningioma/Tr-me_824.jpg          copy of meningioma/Tr-aug-me_94.jpg
+      meningioma/Tr-me_836.jpg          copy of meningioma/Tr-me_1101.jpg
+      meningioma/Tr-me_86.jpg           copy of meningioma/Tr-me_339.jpg
+      meningioma/Tr-me_889.jpg          copy of meningioma/Tr-aug-me_89.jpg
+      notumor/Tr-no_105.jpg          copy of notumor/Tr-no_1000.jpg
+      notumor/Tr-no_1134.jpg         copy of notumor/Tr-no_1061.jpg
+      notumor/Tr-no_1158.jpg         copy of notumor/Tr-no_1051.jpg
+      notumor/Tr-no_1178.jpg         copy of notumor/Tr-no_112.jpg
+      notumor/Tr-no_1183.jpg         copy of notumor/Tr-no_109.jpg
+      notumor/Tr-no_1188.jpg         copy of notumor/Tr-no_115.jpg
+      notumor/Tr-no_121.jpg          copy of notumor/Tr-no_116.jpg
+      notumor/Tr-no_1234.jpg         copy of notumor/Tr-no_1145.jpg
+      notumor/Tr-no_1235.jpg         copy of notumor/Tr-no_1154.jpg
+      notumor/Tr-no_1265.jpg         copy of notumor/Tr-no_112.jpg
+      notumor/Tr-no_129.jpg          copy of notumor/Tr-no_1079.jpg
+      notumor/Tr-no_1320.jpg         copy of notumor/Tr-no_1179.jpg
+      notumor/Tr-no_133.jpg          copy of notumor/Tr-no_1245.jpg
+      notumor/Tr-no_1339.jpg         copy of notumor/Tr-no_1015.jpg
+      notumor/Tr-no_1360.jpg         copy of notumor/Tr-no_1154.jpg
+      notumor/Tr-no_1380.jpg         copy of notumor/Tr-no_1109.jpg
+      notumor/Tr-no_1383.jpg         copy of notumor/Tr-no_138.jpg
+      notumor/Tr-no_1385.jpg         copy of notumor/Tr-no_1039.jpg
+      notumor/Tr-no_1392.jpg         copy of notumor/Tr-no_1244.jpg
+      notumor/Tr-no_1400.jpg         copy of notumor/Tr-no_1077.jpg
+      notumor/Tr-no_154.jpg          copy of notumor/Tr-no_1203.jpg
+      notumor/Tr-no_156.jpg          copy of notumor/Tr-no_1289.jpg
+      notumor/Tr-no_165.jpg          copy of notumor/Tr-no_1336.jpg
+      notumor/Tr-no_17.jpg           copy of notumor/Tr-no_1395.jpg
+      notumor/Tr-no_217.jpg          copy of notumor/Tr-no_1083.jpg
+      notumor/Tr-no_219.jpg          copy of notumor/Tr-no_194.jpg
+      notumor/Tr-no_230.jpg          copy of notumor/Tr-no_168.jpg
+      notumor/Tr-no_232.jpg          copy of notumor/Tr-no_224.jpg
+      notumor/Tr-no_235.jpg          copy of notumor/Tr-no_1334.jpg
+      notumor/Tr-no_255.jpg          copy of notumor/Tr-no_134.jpg
+      notumor/Tr-no_273.jpg          copy of notumor/Tr-no_1333.jpg
+      notumor/Tr-no_281.jpg          copy of notumor/Tr-no_1290.jpg
+      notumor/Tr-no_29.jpg           copy of notumor/Tr-no_224.jpg
+      notumor/Tr-no_308.jpg          copy of notumor/Tr-no_112.jpg
+      notumor/Tr-no_330.jpg          copy of notumor/Tr-no_1051.jpg
+      notumor/Tr-no_341.jpg          copy of notumor/Tr-no_1302.jpg
+      notumor/Tr-no_371.jpg          copy of notumor/Tr-no_109.jpg
+      notumor/Tr-no_380.jpg          copy of notumor/Tr-no_1267.jpg
+      notumor/Tr-no_387.jpg          copy of notumor/Tr-no_1267.jpg
+      notumor/Tr-no_400.jpg          copy of notumor/Tr-no_1023.jpg
+      notumor/Tr-no_410.jpg          copy of notumor/Tr-no_1208.jpg
+      notumor/Tr-no_411.jpg          copy of notumor/Tr-no_1326.jpg
+      notumor/Tr-no_412.jpg          copy of notumor/Tr-no_1070.jpg
+      notumor/Tr-no_420.jpg          copy of notumor/Tr-no_1187.jpg
+      notumor/Tr-no_430.jpg          copy of notumor/Tr-no_1145.jpg
+      notumor/Tr-no_44.jpg           copy of notumor/Tr-no_1190.jpg
+      notumor/Tr-no_448.jpg          copy of notumor/Tr-no_280.jpg
+      notumor/Tr-no_454.jpg          copy of notumor/Tr-no_1046.jpg
+      notumor/Tr-no_463.jpg          copy of notumor/Tr-no_356.jpg
+      notumor/Tr-no_472.jpg          copy of notumor/Tr-no_250.jpg
+      notumor/Tr-no_475.jpg          copy of notumor/Tr-no_1316.jpg
+      notumor/Tr-no_48.jpg           copy of notumor/Tr-no_14.jpg
+      notumor/Tr-no_490.jpg          copy of notumor/Tr-no_1291.jpg
+      notumor/Tr-no_492.jpg          copy of notumor/Tr-no_433.jpg
+      notumor/Tr-no_494.jpg          copy of notumor/Tr-no_112.jpg
+      notumor/Tr-no_5.jpg            copy of notumor/Tr-no_1062.jpg
+      notumor/Tr-no_503.jpg          copy of notumor/Tr-no_1021.jpg
+      notumor/Tr-no_516.jpg          copy of notumor/Tr-no_1398.jpg
+      notumor/Tr-no_550.jpg          copy of notumor/Tr-no_1281.jpg
+      notumor/Tr-no_564.jpg          copy of notumor/Tr-no_1126.jpg
+      notumor/Tr-no_565.jpg          copy of notumor/Tr-no_1390.jpg
+      notumor/Tr-no_569.jpg          copy of notumor/Tr-no_1105.jpg
+      notumor/Tr-no_581.jpg          copy of notumor/Tr-no_40.jpg
+      notumor/Tr-no_582.jpg          copy of notumor/Tr-no_421.jpg
+      notumor/Tr-no_60.jpg           copy of notumor/Tr-no_293.jpg
+      notumor/Tr-no_600.jpg          copy of notumor/Tr-no_1039.jpg
+      notumor/Tr-no_617.jpg          copy of notumor/Tr-no_524.jpg
+      notumor/Tr-no_62.jpg           copy of notumor/Tr-no_1079.jpg
+      notumor/Tr-no_63.jpg           copy of notumor/Tr-no_423.jpg
+      notumor/Tr-no_636.jpg          copy of notumor/Tr-no_388.jpg
+      notumor/Tr-no_642.jpg          copy of notumor/Tr-no_1393.jpg
+      notumor/Tr-no_660.jpg          copy of notumor/Tr-no_1397.jpg
+      notumor/Tr-no_664.jpg          copy of notumor/Tr-no_493.jpg
+      notumor/Tr-no_69.jpg           copy of notumor/Tr-no_1095.jpg
+      notumor/Tr-no_692.jpg          copy of notumor/Tr-no_1085.jpg
+      notumor/Tr-no_693.jpg          copy of notumor/Tr-no_1062.jpg
+      notumor/Tr-no_699.jpg          copy of notumor/Tr-no_1309.jpg
+      notumor/Tr-no_720.jpg          copy of notumor/Tr-no_447.jpg
+      notumor/Tr-no_725.jpg          copy of notumor/Tr-no_1203.jpg
+      notumor/Tr-no_73.jpg           copy of notumor/Tr-no_56.jpg
+      notumor/Tr-no_734.jpg          copy of notumor/Tr-no_499.jpg
+      notumor/Tr-no_738.jpg          copy of notumor/Tr-no_168.jpg
+      notumor/Tr-no_749.jpg          copy of notumor/Tr-no_1140.jpg
+      notumor/Tr-no_753.jpg          copy of notumor/Tr-no_540.jpg
+      notumor/Tr-no_755.jpg          copy of notumor/Tr-no_435.jpg
+      notumor/Tr-no_764.jpg          copy of notumor/Tr-no_577.jpg
+      notumor/Tr-no_767.jpg          copy of notumor/Tr-no_1085.jpg
+      notumor/Tr-no_778.jpg          copy of notumor/Tr-no_473.jpg
+      notumor/Tr-no_779.jpg          copy of notumor/Tr-no_349.jpg
+      notumor/Tr-no_781.jpg          copy of notumor/Tr-no_1244.jpg
+      notumor/Tr-no_8.jpg            copy of notumor/Tr-no_315.jpg
+      notumor/Tr-no_81.jpg           copy of notumor/Tr-no_721.jpg
+      notumor/Tr-no_810.jpg          copy of notumor/Tr-no_1379.jpg
+      notumor/Tr-no_817.jpg          copy of notumor/Tr-no_649.jpg
+      notumor/Tr-no_819.jpg          copy of notumor/Tr-no_1016.jpg
+      notumor/Tr-no_825.jpg          copy of notumor/Tr-no_1330.jpg
+      notumor/Tr-no_831.jpg          copy of notumor/Tr-no_1288.jpg
+      notumor/Tr-no_839.jpg          copy of notumor/Tr-no_447.jpg
+      notumor/Tr-no_840.jpg          copy of notumor/Tr-no_1374.jpg
+      notumor/Tr-no_843.jpg          copy of notumor/Tr-no_750.jpg
+      notumor/Tr-no_854.jpg          copy of notumor/Tr-no_1154.jpg
+      notumor/Tr-no_863.jpg          copy of notumor/Tr-no_1288.jpg
+      notumor/Tr-no_864.jpg          copy of notumor/Tr-no_1063.jpg
+      notumor/Tr-no_866.jpg          copy of notumor/Tr-no_455.jpg
+      notumor/Tr-no_889.jpg          copy of notumor/Tr-no_1346.jpg
+      notumor/Tr-no_906.jpg          copy of notumor/Tr-no_58.jpg
+      notumor/Tr-no_916.jpg          copy of notumor/Tr-no_304.jpg
+      notumor/Tr-no_918.jpg          copy of notumor/Tr-no_880.jpg
+      notumor/Tr-no_92.jpg           copy of notumor/Tr-no_518.jpg
+      notumor/Tr-no_920.jpg          copy of notumor/Tr-no_486.jpg
+      notumor/Tr-no_931.jpg          copy of notumor/Tr-no_1140.jpg
+      notumor/Tr-no_935.jpg          copy of notumor/Tr-no_315.jpg
+      notumor/Tr-no_963.jpg          copy of notumor/Tr-no_43.jpg
+      notumor/Tr-no_967.jpg          copy of notumor/Tr-no_766.jpg
+      notumor/Tr-no_969.jpg          copy of notumor/Tr-no_933.jpg
+      notumor/Tr-no_98.jpg           copy of notumor/Tr-no_1085.jpg
+      notumor/Tr-no_989.jpg          copy of notumor/Tr-no_588.jpg
+      notumor/Tr-no_990.jpg          copy of notumor/Tr-no_1240.jpg
+      notumor/Tr-no_995.jpg          copy of notumor/Tr-no_673.jpg
+      pituitary/Tr-pi_1155.jpg         copy of pituitary/Tr-pi_1098.jpg
+      pituitary/Tr-pi_1196.jpg         copy of pituitary/Tr-pi_1122.jpg
+      pituitary/Tr-pi_1207.jpg         copy of pituitary/Tr-pi_1071.jpg
+      pituitary/Tr-pi_1211.jpg         copy of pituitary/Tr-pi_1154.jpg
+      pituitary/Tr-pi_1339.jpg         copy of pituitary/Tr-pi_1154.jpg
+      pituitary/Tr-pi_1352.jpg         copy of pituitary/Tr-pi_1209.jpg
+      pituitary/Tr-pi_160.jpg          copy of pituitary/Tr-pi_1154.jpg
+      pituitary/Tr-pi_195.jpg          copy of pituitary/Tr-pi_1399.jpg
+      pituitary/Tr-pi_261.jpg          copy of pituitary/Tr-pi_1309.jpg
+      pituitary/Tr-pi_306.jpg          copy of pituitary/Tr-pi_17.jpg
+      pituitary/Tr-pi_320.jpg          copy of pituitary/Tr-pi_311.jpg
+      pituitary/Tr-pi_384.jpg          copy of pituitary/Tr-pi_1187.jpg
+      pituitary/Tr-pi_397.jpg          copy of pituitary/Tr-pi_286.jpg
+      pituitary/Tr-pi_430.jpg          copy of pituitary/Tr-pi_221.jpg
+      pituitary/Tr-pi_461.jpg          copy of pituitary/Tr-pi_1252.jpg
+      pituitary/Tr-pi_476.jpg          copy of pituitary/Tr-pi_396.jpg
+      pituitary/Tr-pi_504.jpg          copy of pituitary/Tr-pi_163.jpg
+      pituitary/Tr-pi_515.jpg          copy of pituitary/Tr-pi_410.jpg
+      pituitary/Tr-pi_528.jpg          copy of pituitary/Tr-pi_1252.jpg
+      pituitary/Tr-pi_564.jpg          copy of pituitary/Tr-pi_132.jpg
+      pituitary/Tr-pi_634.jpg          copy of pituitary/Tr-pi_405.jpg
+      pituitary/Tr-pi_668.jpg          copy of pituitary/Tr-pi_1181.jpg
+      pituitary/Tr-pi_698.jpg          copy of pituitary/Tr-pi_246.jpg
+      pituitary/Tr-pi_75.jpg           copy of pituitary/Tr-pi_464.jpg
+      pituitary/Tr-pi_759.jpg          copy of pituitary/Tr-pi_356.jpg
+      pituitary/Tr-pi_763.jpg          copy of pituitary/Tr-pi_120.jpg
+      pituitary/Tr-pi_77.jpg           copy of pituitary/Tr-pi_356.jpg
+      pituitary/Tr-pi_812.jpg          copy of pituitary/Tr-pi_193.jpg
+      pituitary/Tr-pi_857.jpg          copy of pituitary/Tr-pi_542.jpg
+      pituitary/Tr-pi_863.jpg          copy of pituitary/Tr-pi_1187.jpg
+      pituitary/Tr-pi_878.jpg          copy of pituitary/Tr-pi_805.jpg
+      pituitary/Tr-pi_883.jpg          copy of pituitary/Tr-pi_221.jpg
+      pituitary/Tr-pi_928.jpg          copy of pituitary/Tr-pi_405.jpg
+      pituitary/Tr-pi_943.jpg          copy of pituitary/Tr-pi_1122.jpg
+      pituitary/Tr-pi_962.jpg          copy of pituitary/Tr-pi_285.jpg
+      pituitary/Tr-pi_969.jpg          copy of pituitary/Tr-pi_246.jpg
+      pituitary/Tr-pi_984.jpg          copy of pituitary/Tr-pi_1323.jpg
+      pituitary/Tr-pi_991.jpg          copy of pituitary/Tr-pi_1071.jpg
+
+  Images per class after preprocessing and the 80/20 split
+  ------------------------------------------------------------------
+                Train  Validation  Test
+    glioma       1120         280   386
+    meningioma   1109         277   398
+    notumor      1025         256   400
+    pituitary    1089         273   400
+    Total        4343        1086  1584
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+======================================================================
+  Loading the saved best models and predicting (no training)
+======================================================================
+C:\Vivek\Soft\anaconda3\Lib\site-packages\keras\src\saving\saving_lib.py:797: UserWarning: Skipping variable loading for optimizer 'adam', because it has 34 variables whereas the saved optimizer has 2 variables. 
+  saveable.load_own_variables(weights_store.get(inner_path))
+C:\Vivek\Soft\anaconda3\Lib\site-packages\keras\src\saving\saving_lib.py:797: UserWarning: Skipping variable loading for optimizer 'adamw', because it has 238 variables whereas the saved optimizer has 2 variables. 
+  saveable.load_own_variables(weights_store.get(inner_path))
+    Predicting 5,429 training + 1,584 test images (once; later runs reuse the saved predictions)
+      640 / 5,429 images      1,280 / 5,429 images      1,920 / 5,429 images      2,560 / 5,429 images      3,200 / 5,429 images      3,840 / 5,429 images      4,480 / 5,429 images      5,120 / 5,429 images      5,429 / 5,429 images
+      640 / 1,584 images      1,280 / 1,584 images      1,584 / 1,584 images
+    Done in 559 s
+
+======================================================================
+  Step 3: Best Supervised Model - Tuned CNN (128 x 128)
+======================================================================
+
+  Hyperband search space (90 trials)
+  ------------------------------------------------------------------
+                                                        Values tried
+    Architecture          standard, double conv, batch normalization
+    Conv blocks                                               4 to 6
+    Filters        first block 32 or 64; later blocks 64, 128 or 256
+    Kernel size                                               3 or 5
+    Conv dropout                                0.0 to 0.3 per block
+    Dense layer              128, 256, 512 units, dropout 0.2 to 0.4
+    Optimizer                                          Adam, RMSprop
+    Learning rate                                         5e-4, 1e-3
+
+  Best CNN settings (lowest validation loss)
+  ------------------------------------------------------------------
+                                          Value
+    Architecture                       standard
+    Conv blocks                               6
+      block 1       32 filters 3x3, dropout 0.1
+      block 2      256 filters 3x3, dropout 0.1
+      block 3      256 filters 5x5, dropout 0.1
+      block 4      128 filters 3x3, dropout 0.2
+      block 5       64 filters 5x5, dropout 0.2
+      block 6      128 filters 3x3, dropout 0.0
+    Dense layer          256 units, dropout 0.3
+    Optimizer                              adam
+    Learning rate                         0.001
+
+    Train accuracy 97.44% | Validation accuracy 95.76% | Validation macro F1 0.9580 | Test accuracy 91.22% | Test macro F1 0.9094
+              precision    recall  f1-score   support
+
+      glioma      0.967     0.756     0.849       386
+  meningioma      0.880     0.907     0.894       398
+     notumor      0.885     0.998     0.938       400
+   pituitary      0.933     0.983     0.957       400
+
+    accuracy                          0.912      1584
+   macro avg      0.916     0.911     0.909      1584
+weighted avg      0.916     0.912     0.910      1584
+
+
+======================================================================
+  Step 4: Best Unsupervised Model - tuned ResNet50 128 features + conv autoencoder + Gaussian Mixture
+======================================================================
+    Best of the four unsupervised experiments (chosen by validation macro F1): our tuned ResNet50 128,
+    used frozen -> 4x4x2048 feature maps -> conv autoencoder (32-dim code)
+    -> Gaussian Mixture clustering into 4 groups (no labels);
+    labels are used only to name the clusters (Hungarian matching on the training split) and to evaluate
+    Adjusted Rand Index (test): 0.8296
+    Tumor vs no tumor (test): 98.61% correct
+
+    Train accuracy 96.59% | Validation accuracy 95.03% | Validation macro F1 0.9505 | Test accuracy 92.93% | Test macro F1 0.9273
+              precision    recall  f1-score   support
+
+      glioma      0.974     0.780     0.866       386
+  meningioma      0.850     0.955     0.899       398
+     notumor      0.952     0.995     0.973       400
+   pituitary      0.959     0.983     0.970       400
+
+    accuracy                          0.929      1584
+   macro avg      0.934     0.928     0.927      1584
+weighted avg      0.933     0.929     0.928      1584
+
+
+======================================================================
+  Step 5: Best State-of-the-Art Model - ResNet50 224 x 224, fine-tuned (Keras Tuner random search)
+======================================================================
+    Stage 1 (feature extraction): ResNet50 frozen, new head trained with Adam 1e-3, up to 10 epochs
+    Stage 2 (fine-tuning)       : searched below; up to 20 epochs, early stopping (patience 5),
+                                  learning rate halved when validation loss stalls, balanced class weights
+
+  Search space (144 combinations, 20 sampled)
+  ------------------------------------------------------------------
+                                                                     Values tried
+    Learning rate                                                1e-5, 5e-5, 1e-4
+    Unfrozen ResNet50 blocks  conv5 (last block), conv4 + conv5 (last two blocks)
+    Dropout                                                    0.2, 0.3, 0.4, 0.5
+    Optimizer                            Adam, AdamW (weight decay 1e-4), RMSprop
+    Batch size                                                              8, 16
+
+  All 20 trials, best first (selected by lowest validation loss)
+  ------------------------------------------------------------------
+       Trial ID  Val_Loss Val_Accuracy  learning_rate     unfreeze  dropout optimizer  batch_size
+    1        03    0.0353       98.99%        0.00005  conv4+conv5      0.3     adamw           8
+    2        06    0.0359       98.62%        0.00005  conv4+conv5      0.5      adam           8
+    3        17    0.0481       98.53%        0.00005        conv5      0.2      adam          16
+    4        10    0.0501       98.71%        0.00005        conv5      0.3     adamw           8
+    5        18    0.0526       98.07%        0.00005  conv4+conv5      0.5     adamw          16
+    6        00    0.0531       98.07%        0.00005        conv5      0.3      adam           8
+    7        02    0.0532       98.25%        0.00001  conv4+conv5      0.4   rmsprop           8
+    8        08    0.0548       98.43%        0.00010        conv5      0.3      adam           8
+    9        01    0.0585       98.25%        0.00010        conv5      0.4      adam           8
+    10       19    0.0586       97.88%        0.00001  conv4+conv5      0.3      adam          16
+    11       09    0.0593       97.79%        0.00001        conv5      0.5     adamw          16
+    12       16    0.0611       98.07%        0.00001        conv5      0.3     adamw          16
+    13       07    0.0632       98.07%        0.00005        conv5      0.3   rmsprop           8
+    14       14    0.0657       97.88%        0.00001  conv4+conv5      0.2   rmsprop          16
+    15       11    0.0686       98.25%        0.00005        conv5      0.5   rmsprop          16
+    16       05    0.0708       97.79%        0.00001        conv5      0.3   rmsprop           8
+    17       15    0.0708       97.42%        0.00005        conv5      0.5     adamw          16
+    18       12    0.0713       98.53%        0.00010        conv5      0.2      adam          16
+    19       13    0.0747       97.61%        0.00010        conv5      0.4   rmsprop          16
+    20       04    0.0802       97.33%        0.00001        conv5      0.4   rmsprop          16
+
+    Best trial 03: learning rate 5e-05, unfreeze conv4+conv5, dropout 0.3, adamw, batch size 8
+
+    Train accuracy 99.86% | Validation accuracy 98.99% | Validation macro F1 0.9897 | Test accuracy 95.96% | Test macro F1 0.9586
+              precision    recall  f1-score   support
+
+      glioma      0.985     0.863     0.920       386
+  meningioma      0.915     0.975     0.944       398
+     notumor      0.962     1.000     0.980       400
+   pituitary      0.983     0.998     0.990       400
+
+    accuracy                          0.960      1584
+   macro avg      0.961     0.959     0.959      1584
+weighted avg      0.961     0.960     0.959      1584
+
+
+======================================================================
+  Step 6: Best Model of Each Approach
+======================================================================
+
+  Train / validation / test metrics
+  ------------------------------------------------------------------
+                                           Train accuracy Validation accuracy Validation macro F1 Test accuracy Test macro F1
+    Supervised: tuned CNN                          97.44%              95.76%              0.9580        91.22%        0.9094
+    Unsupervised: autoencoder + clustering         96.59%              95.03%              0.9505        92.93%        0.9273
+    State of the art: ResNet50 fine-tuned          99.86%              98.99%              0.9897        95.96%        0.9586
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+Plots saved to C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\05_demo\results
+Demo finished in 10.0 min
