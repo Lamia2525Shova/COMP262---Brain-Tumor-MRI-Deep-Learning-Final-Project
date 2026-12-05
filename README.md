@@ -35,7 +35,7 @@ data/Testing/{glioma, meningioma, notumor, pituitary}
 ## Libraries
 
 Python 3.13 with: `torch`, `keras` (PyTorch backend), `keras-tuner`, `numpy`, `pandas`, `matplotlib`, `seaborn`,
-`scikit-learn`, `opencv-python-headless`, `pillow`. Exact versions are in `requirements.txt`.
+`scikit-learn`, `opencv-python-headless`, `pillow`, `umap-learn` (unsupervised plots). Exact versions are in `requirements.txt`.
 
 ```powershell
 pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cu128   # PyTorch with GPU support
@@ -52,13 +52,14 @@ Run each script from the project root (the folder containing `data/`):
 python "01_data_exploration_preprocessing/data_exploration.py"
 python "02_supervised learning/simple_cnn.py"
 python "04_pretrained_model_finetuning/pretrained_resnet50_224.py"
+python "03_unsupervised_learning/unsupervised_clustering.py"
 ```
 
 | Folder | Scripts |
 |---|---|
 | `01_data_exploration_preprocessing/` | `data_exploration.py`, `preprocessing.py` |
 | `02_supervised learning/` | `simple_cnn.py`, `cnn_tuning.py`, `svm.py` |
-| `03_unsupervised_learning/` | `autoencoder.py` |
+| `03_unsupervised_learning/` | `unsupervised_clustering.py` |
 | `04_pretrained_model_finetuning/` | `model_screening.py`, `pretrained_resnet50_128.py`, `pretrained_resnet50_224.py`, `pretrained_resnet50_tuning_128.py`, `pretrained_resnet50_tuning_224.py`, EfficientNetB0 and DenseNet121 scripts |
 
 Each script saves its results (logs, CSVs, plots) to a `results/` folder next to it.
@@ -70,14 +71,32 @@ See [RUN_INSTRUCTIONS.md](RUN_INSTRUCTIONS.md) for the Kaggle steps.
 
 ## Results
 
-Every model was selected by its lowest validation loss. Train and validation accuracy are from that best epoch;
-test results are on the 1,584 test images.
+The supervised and SOTA models were selected by their lowest validation loss (train and validation accuracy are from
+that best epoch); the unsupervised model by its validation macro F1. Test results are on the 1,584 test images.
 
 | Category | Best Model | Train Accuracy | Val Accuracy | Test Accuracy | Macro F1 |
 |---|---|---|---|---|---|
 | Supervised | Tuned CNN | 95.14% | 95.76% | 91.22% | 90.94% |
-| Unsupervised | To be added | | | | |
+| Unsupervised | Tuned ResNet50 features + autoencoder + Gaussian Mixture (128x128) | 96.59% | 95.03% | 92.93% | 92.73% |
 | SOTA | ResNet50, fine-tuned and tuned (224x224) | 99.75% | 98.99% | **95.96%** | 95.86% |
+
+### Unsupervised experiments
+
+`unsupervised_clustering.py` runs four experiments that differ only in the input of the convolutional autoencoder.
+Everything else is identical: 128x128 images, a 32-dim autoencoder bottleneck trained on reconstruction only (MSE),
+and a Gaussian Mixture with 4 clusters fitted without labels. Each cluster is named after one class with the
+Hungarian method (training labels); labels are not used to train the autoencoder or the clustering.
+
+| # | Autoencoder input | Labels in the features | Test Accuracy | Macro F1 |
+|---|---|---|---|---|
+| 1 | Raw images (no feature extraction) | none | 42.93% | 42.70% |
+| 2 | ResNet50 with ImageNet weights, frozen (4x4x2048 feature maps) | none | 46.59% | 45.24% |
+| 3 | Our baseline fine-tuned ResNet50 128 (`pretrained_resnet50_128.py`, Stage 2) | backbone only | 62.18% | 61.15% |
+| 4 | Our tuned ResNet50 128 (`pretrained_resnet50_tuning_128.py`) | backbone only | **92.93%** | **92.73%** |
+
+Better features give better clusters: experiments 1 and 2 are fully unsupervised, while in 3 and 4 the ResNet50
+backbone was fine-tuned with labels before being used frozen as a feature extractor. Experiment 4 was picked by
+validation macro F1 (0.9505). A 128-dim bottleneck was also tried and was much worse (66.48% for experiment 4).
 
 ## Best Models
 
@@ -85,9 +104,13 @@ test results are on the 1,584 test images.
 |---|---|---|---|
 | Tuned CNN | `02_supervised learning/results/cnn_tuning/tuned_cnn_best.keras` (in git) | `02_supervised learning/cnn_tuning.py` | ~4 h |
 | ResNet50, fine-tuned and tuned (224x224) | `04_pretrained_model_finetuning/results/pretrained_resnet50_tuning_224/resnet50_tuned_best.keras` (not in git, 95 MB) | `04_pretrained_model_finetuning/pretrained_resnet50_tuning_224.py` | ~7.5 h |
+| Unsupervised (experiment 4) | `03_unsupervised_learning/results/unsupervised_clustering/sota_encoder.keras` (not in git, 6.5 MB) and `sota_clustering.npz` (Gaussian Mixture, in git) | `03_unsupervised_learning/unsupervised_clustering.py` | ~55 min (all four experiments) |
 
 What the scripts need:
 - `pretrained_resnet50_tuning_224.py` also needs `pretrained_resnet50_tuning_128.py` and `pretrained_resnet50_128.py` (same folder).
+- `unsupervised_clustering.py` needs two saved ResNet50 128 models (not in git): `04_pretrained_model_finetuning/results/pretrained_resnet50_128/resnet50_stage2_fine_tuned_best.keras`
+  (from `pretrained_resnet50_128.py`) and `04_pretrained_model_finetuning/results/pretrained_resnet50_128_tuning/resnet50_tuned_best.keras`
+  (from `pretrained_resnet50_tuning_128.py`), plus `umap-learn` for the UMAP plots.
 - Every script needs `01_data_exploration_preprocessing/data_exploration.py` (seed, class names, data paths),
   `01_data_exploration_preprocessing/preprocessing.py` (cropping, resizing, duplicate removal),
   `utils/model_utils.py` and the dataset in `data/`.
@@ -96,4 +119,7 @@ What the scripts need:
 To use a saved model, prepare images the same way as in training:
 - Tuned CNN: 128x128, pixels divided by 255.
 - ResNet50: 224x224, `keras.applications.resnet50.preprocess_input`.
+- Unsupervised: 128x128, `preprocess_input`, the tuned ResNet50 128 backbone (layer `resnet50`), then the encoder on the
+  feature maps divided by `scale`, standardized with `scaler_mean` / `scaler_scale`, the most likely Gaussian
+  (`means`, `covariances`, `weights`), and `mapping` from cluster to class (all stored in `sota_clustering.npz`).
 - Output classes, in order: `glioma`, `meningioma`, `notumor`, `pituitary`.
