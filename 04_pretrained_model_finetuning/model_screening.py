@@ -7,6 +7,7 @@ This script screens four pretrained state-of-the-art models to choose one for th
 Every candidate is fine-tuned the same way and compared on VALIDATION data only (the test set is not loaded):
   Stage 1 - base frozen, only the new classification head is trained
   Stage 2 - top 20% of the base layers unfrozen, small learning rate
+Run (from the project folder):  python -u "04_pretrained_model_finetuning/model_screening.py"
 """
 
 import os
