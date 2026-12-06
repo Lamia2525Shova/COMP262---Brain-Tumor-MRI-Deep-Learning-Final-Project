@@ -1,0 +1,4 @@
+,Test accuracy,Recall glioma,Recall meningioma,Recall notumor,Recall pituitary,Recall glioma ('other' source)
+Tuned CNN (before),0.912,0.756,0.907,0.998,0.982,0.062
+Improved CNN,0.909,0.811,0.862,0.988,0.972,0.338
+Improved CNN + flip TTA,0.91,0.808,0.859,0.988,0.98,0.338

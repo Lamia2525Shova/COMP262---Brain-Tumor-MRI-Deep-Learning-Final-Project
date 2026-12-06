@@ -1,0 +1,8 @@
+group,Images,RGB_files,Size_512x512,Brightness,Contrast,Brain_fraction
+Train glioma,1400,0.162,1.0,76.845,27.783,0.368
+Test glioma (correct),292,0.315,0.986,77.274,28.503,0.381
+Test glioma (missed),94,0.723,0.351,101.087,38.885,0.507
+Train meningioma,1386,0.605,0.907,90.882,33.475,0.427
+Test meningioma,398,0.613,0.711,95.475,36.084,0.461
+Train notumor,1281,0.982,0.01,117.871,43.936,0.479
+Test notumor,400,0.985,0.008,116.858,42.29,0.47

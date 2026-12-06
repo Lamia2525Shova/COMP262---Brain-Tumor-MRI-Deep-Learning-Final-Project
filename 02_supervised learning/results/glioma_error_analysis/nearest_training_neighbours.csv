@@ -1,0 +1,3 @@
+Group,Neighbours glioma,Neighbours meningioma,Neighbours notumor,Neighbours pituitary
+Test glioma (correct),98%,1%,0%,1%
+Test glioma (missed),12%,39%,39%,10%
