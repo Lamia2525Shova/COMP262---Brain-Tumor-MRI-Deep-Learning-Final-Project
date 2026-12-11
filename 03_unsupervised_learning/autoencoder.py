@@ -3,11 +3,11 @@
 Created on Wed Nov 18 2026
 
 @author: Chitra Savaj
-Unsupervised Learning: Convolutional Autoencoder (CAE)
+Unsupervised Learning: Convolutional Autoencoder (CAE) + Gaussian Mixture Model (GMM)
 Implements:
   1. Unsupervised representation learning via image reconstruction (MSE loss).
-  2. Downstream transfer learning for brain tumor classification using the pre-trained encoder.
-  3. Visual evaluation of MRI reconstructions and classification metrics (accuracy, F1, confusion matrix).
+  2. Visual evaluation of MRI reconstructions.
+  3. Unsupervised GMM clustering on the autoencoder's latent features.
 """
 
 import os
@@ -33,17 +33,20 @@ import pandas as pd
 from keras.layers import (
     Conv2D,
     Conv2DTranspose,
-    Dense,
-    Dropout,
-    GlobalAveragePooling2D,
     Input,
     MaxPooling2D,
 )
 from keras.models import Model
+from keras.utils import to_categorical
+from scipy.optimize import linear_sum_assignment
+from sklearn.decomposition import PCA
+from sklearn.metrics import adjusted_rand_score, confusion_matrix, normalized_mutual_info_score, silhouette_score
+from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 
 from data_exploration import SEED, classes, section, show, testing_folder_path, training_folder_path
-from model_utils import ModelTrainer, data_augmentation, free_gpu_memory, show_and_save
+from model_utils import ModelTrainer, free_gpu_memory, plot_confusion, show_and_save
 from preprocessing import image_size, normalize_and_encode, preprocess_dataset
 
 import torch
@@ -54,32 +57,17 @@ torch.set_num_threads(4)
 # ============================================================
 batch_size   = 32
 ae_epochs    = 30
-clf_epochs   = 30
 patience     = 5
 results_dir  = os.path.join(_here, "results", "autoencoder")
 
 keras.utils.set_random_seed(SEED)
 
 
-def mri_data_augmentation():
-    """Enhanced MRI data augmentation: rotation, translation, zoom, and horizontal flip."""
-    return keras.Sequential([
-        keras.layers.RandomRotation(15 / 360, fill_mode="nearest"),
-        keras.layers.RandomTranslation(0.08, 0.08, fill_mode="nearest"),
-        keras.layers.RandomZoom((-0.1, 0.1), fill_mode="nearest"),
-        keras.layers.RandomFlip("horizontal"),
-    ], name="mri_data_augmentation")
-
-
 # ============================================================
 # Object-Oriented Autoencoder Architecture
 # ============================================================
 class ConvAutoencoder:
-    """Convolutional Autoencoder for unsupervised feature extraction and transfer learning.
-
-    Encapsulates model construction, encoder feature extraction, downstream classifier
-    adaptation, and reconstruction visualization.
-    """
+    """Convolutional Autoencoder for unsupervised feature extraction and GMM clustering."""
 
     def __init__(self, input_shape=(128, 128, 3), num_classes=4):
         self.input_shape = input_shape
@@ -87,7 +75,6 @@ class ConvAutoencoder:
         self.encoder = None
         self.decoder = None
         self.autoencoder = None
-        self.classifier = None
         self._build_components()
 
     def _build_components(self):
@@ -113,36 +100,6 @@ class ConvAutoencoder:
         # --- End-to-End Autoencoder ---
         ae_outputs = self.decoder(self.encoder(enc_inputs))
         self.autoencoder = Model(enc_inputs, ae_outputs, name="Conv_Autoencoder")
-
-    def build_classifier(self, freeze_encoder=True):
-        """Build downstream classifier using the pre-trained encoder backbone (Transfer Learning)."""
-        clf_inputs = Input(shape=self.input_shape, name="classifier_input")
-        aug = mri_data_augmentation()(clf_inputs)
-
-        # Freeze or unfreeze encoder layers based on transfer learning strategy
-        self.encoder.trainable = not freeze_encoder
-        features = self.encoder(aug)
-
-        x = GlobalAveragePooling2D(name="clf_gap")(features)
-        x = Dense(128, activation="relu", name="clf_dense1")(x)
-        x = Dropout(0.5, name="clf_dropout")(x)
-        clf_outputs = Dense(self.num_classes, activation="softmax", name="clf_output")(x)
-
-        mode_name = "Transfer_Frozen" if freeze_encoder else "Transfer_FineTuned"
-        self.classifier = Model(clf_inputs, clf_outputs, name=f"Autoencoder_{mode_name}")
-        return self.classifier
-
-    def unfreeze_encoder_top(self, unfreeze_from="enc_conv3"):
-        """Unfreeze the top convolutional block of the encoder for Stage 2 fine-tuning."""
-        if self.classifier is None:
-            return
-        encoder = self.classifier.get_layer("encoder")
-        encoder.trainable = True
-        for layer in encoder.layers:
-            if layer.name.startswith(unfreeze_from):
-                layer.trainable = True
-            else:
-                layer.trainable = False
 
     def plot_reconstructions(self, x_test, num_images=8, save_path=None):
         """Plot a grid comparing original test MRI images with their reconstructed counterparts."""
@@ -243,77 +200,62 @@ if __name__ == "__main__":
     )
 
     # ------------------------------------------------------------
-    # Step 4: Transfer Learning - Stage 1 (Frozen Feature Extractor)
+    # Step 4: Unsupervised Clustering with GMM on Autoencoder Features
     # ------------------------------------------------------------
-    section("Step 4: Transfer Learning - Stage 1 (Frozen Backbone)")
-    stage1_checkpoint = os.path.join(results_dir, "autoencoder_transfer_classifier_best.keras")
+    section("Step 4: Gaussian Mixture Model (GMM) on Autoencoder Latent Features")
+    # Global average pool the (16, 16, 128) bottleneck -> 128-D vector per MRI, then PCA -> 32-D for GMM
+    z_train_lat = np.mean(cae.encoder.predict(x_train, batch_size=batch_size, verbose=0), axis=(1, 2))
+    z_test_lat  = np.mean(cae.encoder.predict(x_test,  batch_size=batch_size, verbose=0), axis=(1, 2))
 
-    if os.path.exists(stage1_checkpoint):
-        print(f"Loading Stage 1 trained classifier from {stage1_checkpoint}...")
-        cae.classifier = keras.models.load_model(stage1_checkpoint)
-        stage1_score = cae.classifier.evaluate(x_test, y_test, verbose=0, return_dict=True)
-    else:
-        cae.build_classifier(freeze_encoder=True)
-        clf_trainer = ModelTrainer(
-            model=cae.classifier,
-            model_name="Autoencoder Transfer Classifier",
-            x_train=x_train, y_train=y_train,
-            x_val=x_val,     y_val=y_val,
-            x_test=x_test,   y_test=y_test,
-            class_names=classes,
-            class_weight="balanced",
-            optimizer="adam",
-            loss_function="categorical_crossentropy",
-            metrics=["accuracy"],
-            batch_size=batch_size,
-            no_epochs=clf_epochs,
-            patience=patience,
-            results_dir=results_dir,
-            verbosity=2,
-        )
-        clf_trainer.train()
-        stage1_score, _ = clf_trainer.evaluate()
+    scaler = StandardScaler()
+    z_train_scaled = scaler.fit_transform(z_train_lat)
+    z_test_scaled  = scaler.transform(z_test_lat)
 
-    print(f"Stage 1 (Frozen Backbone) Test Accuracy: {stage1_score['accuracy']:.2%} | Loss: {stage1_score['loss']:.4f}")
+    pca = PCA(n_components=32, random_state=SEED)
+    z_train_pca = pca.fit_transform(z_train_scaled)
+    z_test_pca  = pca.transform(z_test_scaled)
 
-    # ------------------------------------------------------------
-    # Step 5: Transfer Learning - Stage 2 (Fine-Tuning enc_conv3)
-    # ------------------------------------------------------------
-    section("Step 5: Transfer Learning - Stage 2 (Fine-Tuning enc_conv3)")
-    cae.unfreeze_encoder_top(unfreeze_from="enc_conv3")
+    gmm = GaussianMixture(n_components=len(classes), covariance_type="full", n_init=5, random_state=SEED)
+    gmm.fit(z_train_pca)
+    gmm_clusters = gmm.predict(z_test_pca)
 
-    finetune_trainer = ModelTrainer(
-        model=cae.classifier,
-        model_name="Autoencoder Finetuned Classifier",
-        x_train=x_train, y_train=y_train,
-        x_val=x_val,     y_val=y_val,
-        x_test=x_test,   y_test=y_test,
-        class_names=classes,
-        class_weight="balanced",
-        optimizer=keras.optimizers.Adam(learning_rate=1e-4),
-        loss_function="categorical_crossentropy",
-        metrics=["accuracy"],
-        batch_size=batch_size,
-        no_epochs=20,
-        patience=patience,
-        results_dir=results_dir,
-        verbosity=2,
-    )
+    sil = silhouette_score(z_test_pca, gmm_clusters)
+    ari = adjusted_rand_score(test_labels, gmm_clusters)
+    nmi = normalized_mutual_info_score(test_labels, gmm_clusters)
 
-    finetune_history = finetune_trainer.train()
-    finetune_score, finetune_predictions = finetune_trainer.evaluate()
+    cm_raw = confusion_matrix(test_labels, gmm_clusters)
+    row_ind, col_ind = linear_sum_assignment(-cm_raw)
+    cluster_to_class = {col: row for row, col in zip(row_ind, col_ind)}
+    gmm_preds = np.array([cluster_to_class[c] for c in gmm_clusters])
+    gmm_acc = np.mean(gmm_preds == test_labels)
 
-    # ------------------------------------------------------------
-    # Step 6: Progression Comparison Summary
-    # ------------------------------------------------------------
-    section("Transfer Learning Progression Comparison")
-    progression_df = pd.DataFrame({
-        "Stage": ["Stage 1: Frozen Encoder", "Stage 2: Fine-Tuned (enc_conv3)"],
-        "Test Accuracy": [f"{stage1_score['accuracy']:.2%}", f"{finetune_score['accuracy']:.2%}"],
-        "Test Loss": [f"{stage1_score['loss']:.4f}", f"{finetune_score['loss']:.4f}"],
-    })
-    show("Autoencoder Transfer Learning Progression", progression_df)
+    show("GMM Clustering Metrics (Autoencoder 128-D -> PCA 32-D)", pd.DataFrame({
+        "Metric": ["Silhouette Score", "Adjusted Rand Index (ARI)", "Normalized Mutual Info (NMI)", "Cluster Purity / Accuracy"],
+        "Value": [f"{sil:.4f}", f"{ari:.4f}", f"{nmi:.4f}", f"{gmm_acc:.2%}"],
+    }))
+
+    plot_confusion(y_test, to_categorical(gmm_preds, num_classes=len(classes)),
+                   classes, "Autoencoder + GMM",
+                   save_path=os.path.join(results_dir, "autoencoder_gmm_confusion_matrix.png"))
+
+    # 2D PCA projection of test embeddings colored by GMM cluster vs true label
+    pca_2d = PCA(n_components=2, random_state=SEED).fit_transform(z_test_scaled)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    for i, name in enumerate(classes):
+        mask_true = test_labels == i
+        mask_gmm  = gmm_preds == i
+        axes[0].scatter(pca_2d[mask_true, 0], pca_2d[mask_true, 1], s=12, alpha=0.6, label=name)
+        axes[1].scatter(pca_2d[mask_gmm, 0],  pca_2d[mask_gmm, 1],  s=12, alpha=0.6, label=name)
+    axes[0].set_title("True Tumor Classes (2D PCA of AE Latent)")
+    axes[1].set_title(f"GMM Clusters (Accuracy: {gmm_acc:.2%})")
+    for ax in axes:
+        ax.set_xlabel("PC1")
+        ax.set_ylabel("PC2")
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.2)
+    plt.tight_layout()
+    show_and_save(os.path.join(results_dir, "autoencoder_gmm_clusters.png"))
 
     # Free memory
     free_gpu_memory()
-    print("\n[SUCCESS] Unsupervised Autoencoder & Transfer Learning pipeline completed successfully.")
+    print("\n[SUCCESS] Unsupervised Autoencoder + GMM pipeline completed successfully.")
