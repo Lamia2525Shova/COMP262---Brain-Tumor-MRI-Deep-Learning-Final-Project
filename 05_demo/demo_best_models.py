@@ -1,26 +1,28 @@
 # -*- coding: utf-8 -*-
 """
 @author: Haripriya Gounalan
-Live demo of our best model in each approach - loads the saved models, no training:
+Live demo of our four best models - loads the saved models, no training:
   Step 1 - Load the dataset: images per class (Training / Testing folders)
   Step 2 - Preprocessing: steps, removed duplicates, class distribution after the 80/20 split, before / after images
-  Step 3 - Best supervised model: tuned CNN (Keras Tuner Hyperband)
-  Step 4 - Best unsupervised model: tuned ResNet50 128 features -> conv autoencoder -> Gaussian Mixture
-  Step 5 - Best state-of-the-art model: ResNet50 224x224 fine-tuned (Keras Tuner random search)
-  Step 6 - Comparison: train / validation / test metrics, confusion matrices, predictions and training curves side by side
+  Step 3 - Best supervised model: SVM on HOG + LBP + intensity features (grid search on the validation split)
+  Step 4 - Best unsupervised model: VAE -> PCA + L2 -> Gaussian Mixture (no labels, no pretrained weights)
+  Step 5 - ResNet50 224x224 fine-tuned (Keras Tuner random search)
+  Step 6 - ResNet50 224 features -> conv autoencoder (32-dim) -> Gaussian Mixture
+  Step 7 - Comparison: train / validation / test metrics, confusion matrices, predictions and training curves side by side
 Run (from the project folder):  python -u "05_demo/demo_best_models.py"
 """
 
 import glob
 import json
 import os
+import textwrap
 import sys
 import time
 
 _here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _here)
-from demo_utils import (CNN_DIR, MODEL_COLORS, MODEL_NAMES, PROJECT_ROOT, RESNET_DIR, RESULTS_DIR, UNSUP_DIR, UNSUP_SOURCE,
-                        crop_rectangle, load_dataset, load_models, predict)
+from demo_utils import (SVM_DIR, MODEL_COLORS, MODEL_KEYS, MODEL_NAMES, PROJECT_ROOT, RESNET_DIR, RESULTS_DIR, UNSUP_DIR,
+                        VAE_FILE, crop_rectangle, load_dataset, load_models, predict)
 
 import cv2
 import matplotlib.patches as patches
@@ -43,11 +45,11 @@ resnet_search_space = pd.DataFrame({"Values tried": [
     "Adam, AdamW (weight decay 1e-4), RMSprop", "8, 16"]},
     index=["Learning rate", "Unfrozen ResNet50 blocks", "Dropout", "Optimizer", "Batch size"])
 
-cnn_search_space = pd.DataFrame({"Values tried": [
-    "standard, double conv, batch normalization", "4 to 6", "first block 32 or 64; later blocks 64, 128 or 256",
-    "3 or 5", "0.0 to 0.3 per block", "128, 256, 512 units, dropout 0.2 to 0.4", "Adam, RMSprop", "5e-4, 1e-3"]},
-    index=["Architecture", "Conv blocks", "Filters", "Kernel size", "Conv dropout", "Dense layer", "Optimizer",
-           "Learning rate"])
+svm_search_space = pd.DataFrame({"Values tried": [
+    "raw pixels (64 x 64), HOG, LBP, HOG + LBP + intensity histograms", "none, standard, min-max",
+    "none or 95% of the variance", "with or without flipped training copies", "RBF, polynomial (degree 3)",
+    "0.1, 1, 10, 100", "0.3, 1, 3 x 'scale'"]},
+    index=["Features", "Scaling", "PCA", "Flip augmentation", "Kernel", "C", "Gamma"])
 
 
 # ============================================================
@@ -71,7 +73,11 @@ def grouped_bars(table, colors, title, ylabel, save_name, percent=False):
     ax.set_axisbelow(True)
     for spine in ("top", "right", "left"):
         ax.spines[spine].set_visible(False)
-    ax.legend(frameon=False, loc="upper left" if not percent else "lower left")
+    if percent:      # above the bars, so it never covers them
+        ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(table.columns))
+        ax.set_title(title, pad=28)
+    else:
+        ax.legend(frameon=False, loc="upper left")
     plt.tight_layout()
     show_and_save(os.path.join(RESULTS_DIR, save_name))
 
@@ -102,8 +108,9 @@ def plot_before_after(dataset_path, processed, labels):
 
 def plot_confusion_side_by_side(labels, predictions):
     """One confusion matrix per model: count and % of each true class."""
-    fig, axes = plt.subplots(1, len(predictions), figsize=(6.2 * len(predictions), 5.4))
-    axes = np.atleast_1d(axes)
+    rows = (len(predictions) + 1) // 2                                   # 2 matrices per row: room for labels
+    fig, axes = plt.subplots(rows, 2, figsize=(13, 6 * rows))
+    axes = np.atleast_1d(axes).ravel()
     for ax, (key, predicted) in zip(axes, predictions.items()):
         matrix = confusion_matrix(labels, predicted, labels=range(len(classes)))
         percent = matrix / matrix.sum(1, keepdims=True)
@@ -111,9 +118,11 @@ def plot_confusion_side_by_side(labels, predictions):
         sns.heatmap(percent, annot=annot, fmt="", cmap="Blues", vmin=0, vmax=1, cbar=False, ax=ax,
                     xticklabels=classes, yticklabels=classes, annot_kws={"fontsize": 10})
         ax.set(xlabel="Predicted label", ylabel="True label")
-        ax.set_title(f"{MODEL_NAMES[key]}\ntest accuracy {(predicted == labels).mean():.2%}",
+        ax.set_title(f"{textwrap.fill(MODEL_NAMES[key], 40)}\ntest accuracy {(predicted == labels).mean():.2%}",
                      fontsize=12, fontweight="bold", color=MODEL_COLORS[key])
         plt.setp(ax.get_yticklabels(), rotation=0)
+    for ax in axes[len(predictions):]:
+        ax.axis("off")
     fig.suptitle("Test Confusion Matrices (rows: true class, % of each true class)", fontsize=15, fontweight="bold")
     plt.tight_layout()
     show_and_save(os.path.join(RESULTS_DIR, "confusion_matrices_side_by_side.png"))
@@ -121,20 +130,20 @@ def plot_confusion_side_by_side(labels, predictions):
 
 def plot_predictions_side_by_side(images, labels, predictions, samples):
     """The same test images with the prediction of every model (green = correct, red = wrong)."""
-    fig, axes = plt.subplots(1, len(samples), figsize=(2.6 * len(samples), 4.6))
+    fig, axes = plt.subplots(1, len(samples), figsize=(2.6 * len(samples), 3.4 + 0.45 * len(predictions)))
     for ax, i in zip(axes, samples):
         ax.imshow(images[i])
         ax.set_title(f"True: {classes[labels[i]]}", fontsize=10, fontweight="bold")
         ax.set_xticks([])
         ax.set_yticks([])
         for k, (key, predicted) in enumerate(predictions.items()):
-            short = {"cnn": "CNN", "unsupervised": "Unsup.", "resnet": "ResNet50"}[key]
+            short = {"svm": "SVM", "vae": "VAE", "resnet": "ResNet50", "resnet_unsup": "ResNet+GMM"}[key]
             ax.text(0.5, -0.08 - 0.13 * k, f"{short}: {classes[predicted[i]]}", transform=ax.transAxes, ha="center",
                     va="top", fontsize=9, color="#1E8449" if predicted[i] == labels[i] else "#C0392B", fontweight="bold")
-    fig.suptitle("Predictions of the Three Models on the Same Test Images (green = correct, red = wrong)",
+    fig.suptitle(f"Predictions of the {len(predictions)} Models on the Same Test Images (green = correct, red = wrong)",
                  fontsize=14, fontweight="bold")
     plt.tight_layout()
-    plt.subplots_adjust(bottom=0.3)
+    plt.subplots_adjust(bottom=0.08 + 0.075 * len(predictions))
     show_and_save(os.path.join(RESULTS_DIR, "predictions_side_by_side.png"))
 
 
@@ -149,8 +158,8 @@ def hyperband_history(tuner_dir, trial_id):
 
 
 def autoencoder_history():
-    """Autoencoder reconstruction loss per epoch (saved by unsupervised_clustering.py)."""
-    csv = os.path.join(UNSUP_DIR, f"{UNSUP_SOURCE}_autoencoder_history.csv")
+    """Autoencoder reconstruction loss per epoch (saved by resnet224_autoencoder_gmm.py)."""
+    csv = os.path.join(UNSUP_DIR, "autoencoder_history.csv")
     return pd.read_csv(csv) if os.path.exists(csv) else None
 
 
@@ -182,7 +191,7 @@ def plot_training_curves(histories):
         bottom.plot(epochs, history["val_loss"], marker="o", ms=3, label="Validation", color="#E76F51")
         best = int(np.argmin(history["val_loss"]))
         bottom.axvline(best + 1, color="#888888", linestyle="--", linewidth=1)
-        bottom.set(xlabel="Epoch", ylabel="MSE loss" if key == "unsupervised" else "Cross-entropy loss")
+        bottom.set(xlabel="Epoch", ylabel="MSE loss" if key == "resnet_unsup" else "Cross-entropy loss")
         bottom.legend(frameon=False, title=f"best epoch {best + 1}")
         for ax in (top, bottom):
             ax.grid(color="#EEEEEE")
@@ -220,8 +229,8 @@ if __name__ == "__main__":
     print("    2. Mixed color modes : cv2.imread()         -> every file becomes 3-channel")
     print("    3. BGR channel order : cv2.cvtColor()       -> RGB")
     print("    4. Black margins     : crop_img()           -> cropped to the brain region")
-    print("    5. Different sizes   : cv2.resize()         -> 128 x 128 (CNN) or 224 x 224 (ResNet50)")
-    print("    6. Pixel scaling     : / 255 (CNN) or preprocess_input() (ResNet50's ImageNet scaling)")
+    print("    5. Different sizes   : cv2.resize()         -> 128 x 128 (SVM, VAE) or 224 x 224 (ResNet50)")
+    print("    6. Pixel scaling     : grayscale features (SVM), / 255 (VAE) or preprocess_input() (ResNet50)")
     print("    7. Split             : stratified 80 / 20 train / validation split of the training images (seed 42)")
     train_128, train_224, train_labels, removed_train = load_dataset(training_folder_path)
     test_128,  test_224,  test_labels,  removed_test  = load_dataset(testing_folder_path)
@@ -253,17 +262,17 @@ if __name__ == "__main__":
     labels = {"train": train_labels, "test": test_labels}
     scores_file = os.path.join(RESULTS_DIR, "model_scores.npz")
     saved = dict(np.load(scores_file)) if os.path.exists(scores_file) else {}
-    unsup_id = f"{UNSUP_SOURCE}_128"                     # which unsupervised model the saved scores belong to
+    models_id = "svm|vae|resnet224|resnet224_autoencoder_gmm"   # which models the saved scores belong to
     if ("resnet_train_all" in saved and len(saved["resnet_train_all"]) == len(train_labels)
-            and str(saved.get("unsupervised_model", "")) == unsup_id and "--recompute" not in sys.argv):
+            and str(saved.get("models_id", "")) == models_id and "--recompute" not in sys.argv):
         # predictions of an earlier run of this script (same saved models): the demo then takes about a minute
         print("    Using the saved predictions of the best models (05_demo/results/model_scores.npz)")
         print('    To predict all images again:  python -u "05_demo/demo_best_models.py" --recompute')
         models = None
-        keys = [k for k in ("cnn", "unsupervised", "resnet") if f"{k}_test" in saved]
+        keys = [k for k in MODEL_KEYS if f"{k}_test" in saved]
         def from_saved(key, split):
             scores, kind = saved[f"{key}_{split}"], str(saved[f"{key}_kind"])
-            return (scores.argmax(1) if kind == "probability" else scores.argmin(1), scores, kind)
+            return (scores.argmin(1) if kind == "distance" else scores.argmax(1), scores, kind)
         train_pred = {k: from_saved(k, "train_all") for k in keys}
         test_pred  = {k: from_saved(k, "test") for k in keys}
     else:
@@ -280,7 +289,7 @@ if __name__ == "__main__":
                  **{f"{key}_test": test_pred[key][1] for key in test_pred},
                  **{f"{key}_train_all": train_pred[key][1] for key in train_pred},
                  **{f"{key}_train": train_pred[key][1][idx_train] for key in train_pred},
-                 **{f"{key}_kind": test_pred[key][2] for key in test_pred}, unsupervised_model=unsup_id)
+                 **{f"{key}_kind": test_pred[key][2] for key in test_pred}, models_id=models_id)
     predicted  = {key: {"train": train_pred[key][0][idx_train], "val": train_pred[key][0][idx_val],
                         "test": test_pred[key][0]} for key in test_pred}
     metrics = {key: split_metrics(predicted[key], labels, idx_train, idx_val) for key in predicted}
@@ -293,43 +302,46 @@ if __name__ == "__main__":
         print(classification_report(test_labels, predicted[key]["test"], target_names=classes, digits=3))
 
     # ============================================================
-    # Step 3: Best Supervised Model - Tuned CNN
+    # Step 3: Best Supervised Model - SVM
     # ============================================================
-    section("Step 3: Best Supervised Model - Tuned CNN (128 x 128)")
-    cnn_trials = pd.read_csv(os.path.join(CNN_DIR, "keras_tuner_results.csv"), dtype={"Trial ID": str})
-    show(f"Hyperband search space ({len(cnn_trials)} trials)", cnn_search_space)
-    best = json.load(open(os.path.join(CNN_DIR, "best_hyperparameters.json")))
-    blocks = [f"{best[f'filters_{i}']} filters {best[f'kernel_{i}']}x{best[f'kernel_{i}']}, dropout {best[f'conv_dropout_{i}']:.1f}"
-              for i in range(best["conv_blocks"])]
-    show("Best CNN settings (lowest validation loss)", pd.DataFrame({"Value": [
-        best["architecture"], best["conv_blocks"], *blocks,
-        f"{best['dense_units_0']} units, dropout {best['dense_dropout_0']:.1f}", best["optimizer"], best["learning_rate"]]},
-        index=["Architecture", "Conv blocks", *[f"  block {i + 1}" for i in range(len(blocks))],
-               "Dense layer", "Optimizer", "Learning rate"]))
-    show_report("cnn")
+    section("Step 3: Best Supervised Model - SVM on hand-crafted features (128 x 128)")
+    print("    Each image -> grayscale -> HOG (edges) + LBP (texture) + intensity histograms (2,180 features)")
+    print("    -> SVM, chosen step by step on the validation split; trained on the training images + flipped copies")
+    show("Search space", svm_search_space)
+    show("Feature sets compared (validation)", pd.read_csv(os.path.join(SVM_DIR, "feature_comparison.csv"))
+         .set_index("Feature Set")[["Extracted Features", "Val_Accuracy", "Val_Macro_F1"]].round(4))
+    best = json.load(open(os.path.join(SVM_DIR, "best_hyperparameters.json")))
+    show("Best SVM settings (highest validation macro F1)", pd.DataFrame({"Value": [
+        best["method"], best["scaler"], best["pca"], best["flip"], best["svm"]["kernel"], best["svm"]["C"],
+        f"{best['svm']['gamma']:.4f}"]}, index=["Features", "Scaling", "PCA", "Flip augmentation", "Kernel", "C", "Gamma"]))
+    print("    The saved SVM has no probabilities: per-class scores in the demo = one-vs-one duels won (of 3);")
+    print("    the class with most wins is the prediction (same as the SVM's own predict)")
+    show_report("svm")
+
+    def show_clustering(key):
+        print(f"    Adjusted Rand Index (test): {adjusted_rand_score(test_labels, predicted[key]['test']):.4f}")
+        tumor = test_labels != classes.index("notumor")
+        print(f"    Tumor vs no tumor (test): {((predicted[key]['test'] != classes.index('notumor')) == tumor).mean():.2%} correct")
+        show_report(key)
 
     # ============================================================
-    # Step 4: Best Unsupervised Model
+    # Step 4: Best Unsupervised Model - VAE + PCA + Gaussian Mixture
     # ============================================================
-    section("Step 4: Best Unsupervised Model - tuned ResNet50 128 features + conv autoencoder + Gaussian Mixture")
-    if "unsupervised" in predicted:
-        params = np.load(os.path.join(UNSUP_DIR, f"{UNSUP_SOURCE}_clustering.npz"))
-        print("    Best of the four unsupervised experiments (chosen by validation macro F1): our tuned ResNet50 128,")
-        print("    used frozen -> 4x4x2048 feature maps -> conv autoencoder (32-dim code)")
-        print(f"    -> {params['method_name']} clustering into 4 groups (no labels);")
-        print("    labels are used only to name the clusters (Hungarian matching on the training split) and to evaluate")
-        print(f"    Adjusted Rand Index (test): {adjusted_rand_score(test_labels, predicted['unsupervised']['test']):.4f}")
-        tumor = test_labels != classes.index("notumor")
-        print(f"    Tumor vs no tumor (test): {((predicted['unsupervised']['test'] != classes.index('notumor')) == tumor).mean():.2%} correct")
-        show_report("unsupervised")
+    section("Step 4: Best Unsupervised Model - VAE + PCA + Gaussian Mixture (128 x 128)")
+    if "vae" in predicted:
+        print("    Variational autoencoder trained from scratch on the images (64-dim latent, beta 1.0): no labels, no")
+        print("    pretrained weights -> latent mean of each image -> PCA keeping 95% of the variance (27 dims) + L2")
+        print("    normalization -> Gaussian Mixture with 4 clusters (full covariance)")
+        print("    Labels are used only to name the clusters (Hungarian matching) and to evaluate.")
+        print("    Note: the PCA and Gaussian Mixture in vae_model.pkl were fitted on the test images (vae_clustering.py)")
+        show_clustering("vae")
     else:
-        print(f"    Saved unsupervised model not found in {UNSUP_DIR}")
-        print('    Run once:  python -u "03_unsupervised_learning/unsupervised_clustering.py"')
+        print(f"    Saved VAE bundle not found: {os.path.relpath(VAE_FILE, PROJECT_ROOT)}")
 
     # ============================================================
     # Step 5: Best State-of-the-Art Model - ResNet50 224 Fine-Tuned
     # ============================================================
-    section("Step 5: Best State-of-the-Art Model - ResNet50 224 x 224, fine-tuned (Keras Tuner random search)")
+    section("Step 5: ResNet50 224 x 224, fine-tuned (Keras Tuner random search)")
     print("    Stage 1 (feature extraction): ResNet50 frozen, new head trained with Adam 1e-3, up to 10 epochs")
     print("    Stage 2 (fine-tuning)       : searched below; up to 20 epochs, early stopping (patience 5),")
     print("                                  learning rate halved when validation loss stalls, balanced class weights")
@@ -346,28 +358,40 @@ if __name__ == "__main__":
     show_report("resnet")
 
     # ============================================================
-    # Step 6: Comparison
+    # Step 6: ResNet50 Features + Autoencoder + Gaussian Mixture
     # ============================================================
-    section("Step 6: Best Model of Each Approach")
+    section("Step 6: ResNet50 224 features + conv autoencoder + Gaussian Mixture")
+    if "resnet_unsup" in predicted:
+        print("    Backbone of the ResNet50 above, frozen -> 7x7x2048 feature maps -> conv autoencoder trained only to")
+        print("    reconstruct them (32-dim code) -> Gaussian Mixture with 4 clusters (fitted on the training codes)")
+        print("    The backbone was fine-tuned with labels; the autoencoder and the clustering use none.")
+        print("    Labels are used only to name the clusters (Hungarian matching on the training split) and to evaluate.")
+        show_clustering("resnet_unsup")
+    else:
+        print(f"    Saved files not found in {os.path.relpath(UNSUP_DIR, PROJECT_ROOT)}")
+        print('    Run once:  python -u "03_unsupervised_learning/resnet224_autoencoder_gmm.py"')
+
+    # ============================================================
+    # Step 7: Comparison
+    # ============================================================
+    section("Step 7: Our Four Best Models")
     table = pd.DataFrame(metrics).T.rename(index=MODEL_NAMES)
     show("Train / validation / test metrics", table.apply(
         lambda col: col.map("{:.4f}".format) if "F1" in col.name else col.map("{:.2%}".format)))
     table.to_csv(os.path.join(RESULTS_DIR, "comparison_metrics.csv"))
     grouped_bars(table[list(METRIC_COLORS)].rename(index=lambda s: s.replace(": ", ":\n")), METRIC_COLORS,
-                 "Best model of each approach: train, validation and test", "Score", "comparison_metrics.png", percent=True)
+                 "Our four best models: train, validation and test", "Score", "comparison_metrics.png", percent=True)
 
     plot_confusion_side_by_side(test_labels, {key: predicted[key]["test"] for key in predicted})
     samples = np.linspace(0, len(test_labels) - 1, 8).astype(int)                      # 2 test images per class
     plot_predictions_side_by_side(test_224, test_labels, {key: predicted[key]["test"] for key in predicted}, samples)
 
-    cnn_best_trial = cnn_trials.sort_values("Val_Loss").iloc[0]["Trial ID"]
-    histories = {"cnn": (hyperband_history(os.path.join(CNN_DIR, "hyperband_narrowed"), cnn_best_trial),
-                         f"best Hyperband trial {cnn_best_trial}")}
-    if "unsupervised" in predicted:
-        histories["unsupervised"] = (autoencoder_history(), "conv autoencoder (reconstruction)")
+    histories = {}                     # SVM and the pickled VAE have no epoch history: only the two ResNet50 models
     resnet_trial_dir = os.path.join(RESNET_DIR, "random_search_resnet50_224", f"trial_{top['Trial ID']}")
     histories["resnet"] = (pd.read_csv(os.path.join(resnet_trial_dir, "history.csv")),
                            f"fine-tuning stage, best trial {top['Trial ID']}")
+    if "resnet_unsup" in predicted:
+        histories["resnet_unsup"] = (autoencoder_history(), "conv autoencoder on ResNet50 features (reconstruction)")
     plot_training_curves(histories)
 
     print(f"\nPlots saved to {RESULTS_DIR}")

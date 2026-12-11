@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 """
 @author: Haripriya Gounalan
-Shared code for the demos (demo_best_models.py and app.py): loads our best model of each approach and predicts with it.
-  - Supervised       : tuned CNN (02_supervised learning/results/cnn_tuning)                       128 x 128, pixels / 255
-  - Unsupervised     : tuned ResNet50 128 features (experiment 4) -> conv autoencoder (32-dim code) -> Gaussian Mixture
-                       (03_unsupervised_learning/results/unsupervised_clustering)                 128 x 128
-  - State of the art : ResNet50 fine-tuned with the best Keras Tuner settings
-                       (04_pretrained_model_finetuning/results/pretrained_resnet50_tuning_224)    224 x 224
+Shared code for the demos (demo_best_models.py and app.py): loads our four best models and predicts with them.
+  - Supervised           : SVM (RBF kernel) on HOG + LBP + intensity features, trained with flipped copies
+                           (02_supervised learning/results/svm/svm_best.joblib)                   128 x 128, grayscale
+  - Unsupervised         : VAE (64-dim latent) -> PCA 95% (27 dims) + L2 -> Gaussian Mixture, no labels, no pretrained
+                           weights (03_unsupervised_learning/saved_models/vae_model.pkl)          128 x 128, pixels / 255
+  - ResNet50 supervised  : ResNet50 fine-tuned with the best Keras Tuner settings
+                           (04_pretrained_model_finetuning/results/pretrained_resnet50_tuning_224) 224 x 224
+  - ResNet50 + unsupervised: frozen backbone of that ResNet50 -> conv autoencoder (32-dim code) -> Gaussian Mixture
+                           (03_unsupervised_learning/results/resnet224_autoencoder_gmm)           224 x 224
 Images are preprocessed exactly like in training (preprocessing.py): duplicates removed (datasets only), BGR -> RGB,
 black margins cropped, resized with INTER_AREA.
 """
@@ -23,6 +26,10 @@ PROJECT_ROOT = _here if os.path.exists(os.path.join(_here, "model_utils.py")) el
 sys.path[:0] = [os.path.join(PROJECT_ROOT, d) for d in ("01_data_exploration_preprocessing", "utils")]
 os.chdir(PROJECT_ROOT)
 
+import pickle
+
+import joblib
+
 import cv2
 import keras
 import torch
@@ -30,6 +37,7 @@ import numpy as np
 import pandas as pd
 from keras.applications.resnet50 import preprocess_input
 from scipy.stats import multivariate_normal
+from sklearn.preprocessing import normalize
 
 from data_exploration import classes
 from preprocessing import crop_box, crop_img
@@ -37,26 +45,27 @@ from preprocessing import crop_box, crop_img
 # ============================================================
 # Saved models and results
 # ============================================================
-CNN_DIR    = os.path.join(PROJECT_ROOT, "02_supervised learning", "results", "cnn_tuning")
+SVM_DIR    = os.path.join(PROJECT_ROOT, "02_supervised learning", "results", "svm")
+SVM_FILE   = os.path.join(SVM_DIR, "svm_best.joblib")
 RESNET_DIR = os.path.join(PROJECT_ROOT, "04_pretrained_model_finetuning", "results", "pretrained_resnet50_tuning_224")
-UNSUP_DIR  = os.path.join(PROJECT_ROOT, "03_unsupervised_learning", "results", "unsupervised_clustering")
-UNSUP_SOURCE = "sota"   # best experiment of unsupervised_clustering.py: features of our tuned ResNet50 128
-UNSUP_BACKBONE = os.path.join(PROJECT_ROOT, "04_pretrained_model_finetuning", "results", "pretrained_resnet50_128_tuning",
-                              "resnet50_tuned_best.keras")
+UNSUP_DIR  = os.path.join(PROJECT_ROOT, "03_unsupervised_learning", "results", "resnet224_autoencoder_gmm")
+VAE_FILE   = os.path.join(PROJECT_ROOT, "03_unsupervised_learning", "saved_models", "vae_model.pkl")
 RESULTS_DIR = os.path.join(_here, "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
-MODEL_NAMES = {"cnn": "Supervised: tuned CNN",
-               "unsupervised": "Unsupervised: autoencoder + clustering",
-               "resnet": "State of the art: ResNet50 fine-tuned"}
-MODEL_COLORS = {"cnn": "#3C6E8F", "unsupervised": "#B5651D", "resnet": "#0B7472"}
+MODEL_KEYS = ["svm", "vae", "resnet", "resnet_unsup"]           # order in every table and plot
+MODEL_NAMES = {"svm": "Supervised: SVM",
+               "vae": "Unsupervised: VAE + PCA + GMM",
+               "resnet": "ResNet50: fine-tuned (supervised)",
+               "resnet_unsup": "ResNet50 features: autoencoder + GMM"}
+MODEL_COLORS = {"svm": "#3C6E8F", "vae": "#B5651D", "resnet": "#0B7472", "resnet_unsup": "#7B4F9D"}
 
 
 # ============================================================
 # Preprocessing (same steps as preprocessing.py, both image sizes from one crop)
 # ============================================================
 def preprocess_image(img_bgr):
-    """One image (as read by cv2): RGB, cropped to the brain, resized to 128 (CNN) and 224 (ResNet50)."""
+    """One image (as read by cv2): RGB, cropped to the brain, resized to 128 (SVM, VAE) and 224 (ResNet50)."""
     img = crop_img(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB))
     return (cv2.resize(img, (128, 128), interpolation=cv2.INTER_AREA),
             cv2.resize(img, (224, 224), interpolation=cv2.INTER_AREA))
@@ -92,21 +101,65 @@ def decode_upload(file_bytes):
 
 
 # ============================================================
-# Load the Three Best Models
+# Load the Four Best Models
 # ============================================================
-def unsupervised_available():
-    return all(os.path.exists(os.path.join(UNSUP_DIR, f"{UNSUP_SOURCE}_{f}")) for f in ("encoder.keras", "clustering.npz"))
+def resnet_unsup_available():
+    return all(os.path.exists(os.path.join(UNSUP_DIR, f)) for f in ("encoder.keras", "clustering.npz"))
+
+
+def available_keys():
+    """Models whose saved files are present (the two unsupervised ones are skipped if missing)."""
+    present = {"svm": os.path.exists(SVM_FILE), "vae": os.path.exists(VAE_FILE), "resnet": True, "resnet_unsup": resnet_unsup_available()}
+    return [k for k in MODEL_KEYS if present[k]]
+
+
+def load_vae():
+    """Daniel's exported bundle: VAE encoder weights + fitted PCA and Gaussian Mixture + cluster -> class mapping.
+    The pickle holds only numpy arrays and scikit-learn objects; the encoder is rebuilt from vae.py and gets the weights."""
+    sys.path.insert(0, os.path.join(PROJECT_ROOT, "03_unsupervised_learning"))
+    from vae import build_encoder
+    with open(VAE_FILE, "rb") as file:
+        bundle = pickle.load(file)
+    encoder = build_encoder((*bundle["config"]["image_size"], 3), bundle["config"]["latent_dim"])
+    encoder.set_weights(bundle["encoder_weights"])
+    mapping = np.array([bundle["cluster_to_class"][c] for c in range(len(classes))])
+    return {"encoder": encoder, "pca": bundle["pca"], "gmm": bundle["gmm"], "mapping": mapping}
+
+
+def load_svm():
+    """Vaishnavi's saved SVM pipeline + the feature extractor of svm.py (same features as in training)."""
+    sys.path.insert(0, os.path.join(PROJECT_ROOT, "02_supervised learning"))
+    from svm import FeatureExtractor
+    bundle = joblib.load(SVM_FILE)
+    return {"pipeline": bundle["pipeline"], "features": FeatureExtractor(bundle["method"])}
+
+
+def svm_votes(pipeline, features):
+    """SVM scores per class: the 4-class SVC is 6 one-vs-one SVMs; each class plays 3 of them.
+    Score = duels won / 3. The class with most wins is the prediction (ties -> lower class index), exactly like
+    pipeline.predict (the saved SVM has no probabilities)."""
+    svc = pipeline[-1]
+    svc.decision_function_shape = "ovo"                     # one column per pair (0,1), (0,2), ..., (2,3)
+    duels = np.atleast_2d(pipeline.decision_function(features))
+    svc.decision_function_shape = "ovr"
+    wins = np.zeros((len(features), len(classes)))
+    pairs = [(i, j) for i in range(len(classes)) for j in range(i + 1, len(classes))]
+    for k, (i, j) in enumerate(pairs):
+        wins[:, i] += duels[:, k] > 0
+        wins[:, j] += duels[:, k] <= 0
+    return wins.argmax(1), wins / (len(classes) - 1), "votes"
 
 
 def load_models():
-    """The saved best models (no training). The unsupervised model is skipped if its files are not there yet."""
-    models = {"cnn": keras.models.load_model(os.path.join(CNN_DIR, "tuned_cnn_best.keras")),
-              "resnet": keras.models.load_model(os.path.join(RESNET_DIR, "resnet50_tuned_best.keras"))}
-    if unsupervised_available():
-        models["unsupervised"] = {
-            "base": keras.models.load_model(UNSUP_BACKBONE).get_layer("resnet50"),   # 4x4x2048 feature maps at 128
-            "encoder": keras.models.load_model(os.path.join(UNSUP_DIR, f"{UNSUP_SOURCE}_encoder.keras")),
-            "params": dict(np.load(os.path.join(UNSUP_DIR, f"{UNSUP_SOURCE}_clustering.npz")))}
+    """The saved best models (no training). A model is skipped if its files are not there."""
+    models = {"resnet": keras.models.load_model(os.path.join(RESNET_DIR, "resnet50_tuned_best.keras"))}
+    if os.path.exists(SVM_FILE):
+        models["svm"] = load_svm()
+    if os.path.exists(VAE_FILE):
+        models["vae"] = load_vae()
+    if resnet_unsup_available():    # same ResNet50 224 backbone as models["resnet"]: its feature maps are reused
+        models["resnet_unsup"] = {"encoder": keras.models.load_model(os.path.join(UNSUP_DIR, "encoder.keras")),
+                                  "params": dict(np.load(os.path.join(UNSUP_DIR, "clustering.npz")))}
     return models
 
 
@@ -131,8 +184,9 @@ def cluster_scores(params, z):
 
 def predict(models, images_128, images_224, batch_size=32, verbose=False):
     """Predictions of every loaded model for a batch of preprocessed images.
-    CNN and the unsupervised model use the 128 x 128 images, the ResNet50 (state of the art) the 224 x 224 ones.
-    Returns {model key: (predicted class, scores per class, "probability" or "distance")}."""
+    SVM and VAE use the 128 x 128 images, the two ResNet50 models the 224 x 224 ones (one backbone pass for both).
+    Returns {model key: (predicted class, scores per class, kind)}; kind is "probability", "votes" (SVM: share of
+    its one-vs-one duels each class won) or "distance"."""
     def numpy(x):
         return keras.ops.convert_to_numpy(x)
 
@@ -141,32 +195,40 @@ def predict(models, images_128, images_224, batch_size=32, verbose=False):
     resnet = models["resnet"]
     backbone = resnet.get_layer("resnet50")
     head = resnet.layers[resnet.layers.index(backbone) + 1:]                   # pooling -> dropout -> dense
-    u = models.get("unsupervised")
-    cnn_probs, resnet_probs, codes = [], [], []
+    u, v = models.get("resnet_unsup"), models.get("vae")
+    resnet_probs, codes, vae_codes = [], [], []
     with torch.no_grad():                                                         # inference only: no gradients kept
         for done, i in enumerate(batches, start=1):
-            cnn_probs.append(numpy(models["cnn"](images_128[i:i + batch_size].astype("float32") / 255, training=False)))
+            if v is not None:
+                pixels = images_128[i:i + batch_size].astype("float32") / 255
+                vae_codes.append(numpy(v["encoder"](pixels, training=False)[0]))      # z_mean (no sampling)
             maps = backbone(preprocess_input(images_224[i:i + batch_size].astype("float32")), training=False)
             x = maps
             for layer in head:
                 x = layer(x, training=False)
             resnet_probs.append(numpy(x))
             if u is not None:
-                maps_128 = u["base"](preprocess_input(images_128[i:i + batch_size].astype("float32")), training=False)
-                codes.append(numpy(u["encoder"](maps_128 / float(u["params"]["scale"]), training=False)))
+                codes.append(numpy(u["encoder"](maps / float(u["params"]["scale"]), training=False)))
             if verbose and (done % 20 == 0 or done == len(batches)):
                 print(f"\r      {min(i + batch_size, n):,} / {n:,} images", end="", flush=True)
     if verbose:
         print()
     torch.cuda.empty_cache()
-    cnn_probs, resnet_probs = np.concatenate(cnn_probs), np.concatenate(resnet_probs)
-    out["cnn"] = (cnn_probs.argmax(1), cnn_probs, "probability")
+    resnet_probs = np.concatenate(resnet_probs)
+    s = models.get("svm")
+    if s is not None:
+        out["svm"] = svm_votes(s["pipeline"], s["features"].extract(images_128))
+    if v is not None:
+        prob = v["gmm"].predict_proba(normalize(v["pca"].transform(np.concatenate(vae_codes))))
+        scores = np.empty_like(prob)
+        scores[:, v["mapping"]] = prob                                              # column = class, not cluster
+        out["vae"] = (scores.argmax(1), scores, "probability")
+    out["resnet"] = (resnet_probs.argmax(1), resnet_probs, "probability")
     if u is not None:
         z = (np.concatenate(codes) - u["params"]["scaler_mean"]) / u["params"]["scaler_scale"]
         scores, kind = cluster_scores(u["params"], z)
-        out["unsupervised"] = (scores.argmax(1) if kind == "probability" else scores.argmin(1), scores, kind)
-    out["resnet"] = (resnet_probs.argmax(1), resnet_probs, "probability")
-    return out
+        out["resnet_unsup"] = (scores.argmax(1) if kind == "probability" else scores.argmin(1), scores, kind)
+    return {k: out[k] for k in MODEL_KEYS if k in out}
 
 
 def crop_rectangle(img_bgr):
