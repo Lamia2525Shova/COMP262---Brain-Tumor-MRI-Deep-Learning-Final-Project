@@ -1,0 +1,226 @@
+
+======================================================================
+  Step 1: Load and Preprocess the Data (224x224)
+======================================================================
+    Duplicates removed from ./data/Training/: 171
+    Duplicates removed from ./data/Testing/: 16
+
+  Images
+  ------------------------------------------------------------------
+                                         Images
+    Training (autoencoder + clustering)    4343
+    Validation                             1086
+    Testing                                1584
+
+======================================================================
+  Step 2: Feature Extraction (tuned ResNet50 224 backbone, frozen)
+======================================================================
+    Backbone: 04_pretrained_model_finetuning\results\pretrained_resnet50_tuning_224\resnet50_tuned_best.keras
+C:\Vivek\Soft\anaconda3\Lib\site-packages\keras\src\saving\saving_lib.py:797: UserWarning: Skipping variable loading for optimizer 'adamw', because it has 238 variables whereas the saved optimizer has 2 variables. 
+  saveable.load_own_variables(weights_store.get(inner_path))
+    Autoencoder input: (7, 7, 2048) per image (scale 16.547)
+
+======================================================================
+  Step 3: Convolutional Autoencoder (32-dim bottleneck)
+======================================================================
+Model: "Conv_Autoencoder"
+┌─────────────────────────────────┬────────────────────────┬───────────────┐
+│ Layer (type)                    │ Output Shape           │       Param # │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ input_layer (InputLayer)        │ (None, 7, 7, 2048)     │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d (Conv2D)                 │ (None, 7, 7, 512)      │     1,049,088 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_1 (Conv2D)               │ (None, 7, 7, 128)      │       589,952 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_2 (Conv2D)               │ (None, 7, 7, 32)       │        36,896 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ flatten (Flatten)               │ (None, 1568)           │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ latent (Dense)                  │ (None, 32)             │        50,208 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense (Dense)                   │ (None, 1568)           │        51,744 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ reshape (Reshape)               │ (None, 7, 7, 32)       │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_3 (Conv2D)               │ (None, 7, 7, 128)      │        36,992 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_4 (Conv2D)               │ (None, 7, 7, 512)      │       590,336 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_5 (Conv2D)               │ (None, 7, 7, 2048)     │     1,050,624 │
+└─────────────────────────────────┴────────────────────────┴───────────────┘
+ Total params: 3,455,840 (13.18 MB)
+ Trainable params: 3,455,840 (13.18 MB)
+ Non-trainable params: 0 (0.00 B)
+Epoch 1/60
+68/68 - 33s - 487ms/step - loss: 0.0088 - val_loss: 0.0075 - learning_rate: 0.0010
+Epoch 2/60
+68/68 - 19s - 279ms/step - loss: 0.0069 - val_loss: 0.0061 - learning_rate: 0.0010
+Epoch 3/60
+68/68 - 17s - 250ms/step - loss: 0.0059 - val_loss: 0.0055 - learning_rate: 0.0010
+Epoch 4/60
+68/68 - 22s - 317ms/step - loss: 0.0054 - val_loss: 0.0052 - learning_rate: 0.0010
+Epoch 5/60
+68/68 - 18s - 262ms/step - loss: 0.0051 - val_loss: 0.0049 - learning_rate: 0.0010
+Epoch 6/60
+68/68 - 17s - 257ms/step - loss: 0.0049 - val_loss: 0.0047 - learning_rate: 0.0010
+Epoch 7/60
+68/68 - 18s - 271ms/step - loss: 0.0047 - val_loss: 0.0046 - learning_rate: 0.0010
+Epoch 8/60
+68/68 - 19s - 285ms/step - loss: 0.0046 - val_loss: 0.0045 - learning_rate: 0.0010
+Epoch 9/60
+68/68 - 19s - 284ms/step - loss: 0.0044 - val_loss: 0.0044 - learning_rate: 0.0010
+Epoch 10/60
+68/68 - 18s - 263ms/step - loss: 0.0043 - val_loss: 0.0043 - learning_rate: 0.0010
+Epoch 11/60
+68/68 - 17s - 252ms/step - loss: 0.0042 - val_loss: 0.0042 - learning_rate: 0.0010
+Epoch 12/60
+68/68 - 17s - 247ms/step - loss: 0.0042 - val_loss: 0.0042 - learning_rate: 0.0010
+Epoch 13/60
+68/68 - 17s - 244ms/step - loss: 0.0041 - val_loss: 0.0042 - learning_rate: 0.0010
+Epoch 14/60
+68/68 - 17s - 247ms/step - loss: 0.0040 - val_loss: 0.0041 - learning_rate: 0.0010
+Epoch 15/60
+68/68 - 18s - 258ms/step - loss: 0.0040 - val_loss: 0.0041 - learning_rate: 0.0010
+Epoch 16/60
+68/68 - 18s - 270ms/step - loss: 0.0039 - val_loss: 0.0040 - learning_rate: 0.0010
+Epoch 17/60
+68/68 - 17s - 252ms/step - loss: 0.0039 - val_loss: 0.0040 - learning_rate: 0.0010
+Epoch 18/60
+68/68 - 17s - 247ms/step - loss: 0.0038 - val_loss: 0.0040 - learning_rate: 0.0010
+Epoch 19/60
+68/68 - 12s - 182ms/step - loss: 0.0038 - val_loss: 0.0040 - learning_rate: 0.0010
+Epoch 20/60
+68/68 - 18s - 259ms/step - loss: 0.0038 - val_loss: 0.0039 - learning_rate: 0.0010
+Epoch 21/60
+68/68 - 18s - 268ms/step - loss: 0.0036 - val_loss: 0.0038 - learning_rate: 5.0000e-04
+Epoch 22/60
+68/68 - 19s - 283ms/step - loss: 0.0036 - val_loss: 0.0038 - learning_rate: 5.0000e-04
+Epoch 23/60
+68/68 - 22s - 322ms/step - loss: 0.0036 - val_loss: 0.0038 - learning_rate: 5.0000e-04
+Epoch 24/60
+68/68 - 14s - 205ms/step - loss: 0.0036 - val_loss: 0.0038 - learning_rate: 5.0000e-04
+Epoch 25/60
+68/68 - 20s - 300ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 2.5000e-04
+Epoch 26/60
+68/68 - 26s - 377ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 2.5000e-04
+Epoch 27/60
+68/68 - 23s - 344ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 2.5000e-04
+Epoch 28/60
+68/68 - 11s - 168ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 1.2500e-04
+Epoch 29/60
+68/68 - 15s - 222ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 1.2500e-04
+Epoch 30/60
+68/68 - 21s - 304ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 1.2500e-04
+Epoch 31/60
+68/68 - 19s - 279ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 6.2500e-05
+Epoch 32/60
+68/68 - 26s - 386ms/step - loss: 0.0035 - val_loss: 0.0038 - learning_rate: 6.2500e-05
+Epoch 33/60
+68/68 - 21s - 306ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 6.2500e-05
+Epoch 34/60
+68/68 - 21s - 308ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.1250e-05
+Epoch 35/60
+68/68 - 17s - 243ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.1250e-05
+Epoch 36/60
+68/68 - 20s - 300ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.1250e-05
+Epoch 37/60
+68/68 - 20s - 295ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.5625e-05
+Epoch 38/60
+68/68 - 21s - 308ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.5625e-05
+Epoch 39/60
+68/68 - 19s - 281ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.5625e-05
+Epoch 40/60
+68/68 - 23s - 333ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 7.8125e-06
+Epoch 41/60
+68/68 - 21s - 305ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 7.8125e-06
+Epoch 42/60
+68/68 - 21s - 313ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 7.8125e-06
+Epoch 43/60
+68/68 - 21s - 312ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.9063e-06
+Epoch 44/60
+68/68 - 20s - 301ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.9063e-06
+Epoch 45/60
+68/68 - 23s - 343ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 3.9063e-06
+Epoch 46/60
+68/68 - 15s - 222ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.9531e-06
+Epoch 47/60
+68/68 - 20s - 291ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.9531e-06
+Epoch 48/60
+68/68 - 22s - 324ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.9531e-06
+Epoch 49/60
+68/68 - 24s - 357ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 50/60
+68/68 - 23s - 337ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 51/60
+68/68 - 20s - 295ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 52/60
+68/68 - 20s - 294ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 53/60
+68/68 - 19s - 284ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 54/60
+68/68 - 20s - 287ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 55/60
+68/68 - 20s - 287ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 56/60
+68/68 - 19s - 284ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 57/60
+68/68 - 22s - 323ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 58/60
+68/68 - 19s - 277ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 59/60
+68/68 - 20s - 295ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+Epoch 60/60
+68/68 - 21s - 312ms/step - loss: 0.0034 - val_loss: 0.0038 - learning_rate: 1.0000e-06
+
+======================================================================
+  Step 4: Gaussian Mixture Clustering (4 clusters)
+======================================================================
+
+======================================================================
+  Step 5: Evaluation
+======================================================================
+
+  Result
+  ------------------------------------------------------------------
+                    ResNet50 tuned 224 + autoencoder + Gaussian Mixture
+    AE val loss                                                  0.0038
+    Train accuracy                                               0.9772
+    Val accuracy                                                 0.9733
+    Val macro F1                                                 0.9730
+    Silhouette                                                   0.1143
+    Test ARI                                                     0.8600
+    Test NMI                                                     0.8299
+    Test accuracy                                                0.9438
+    Test macro F1                                                0.9426
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+Confusion Matrix:
+ [[323  39  20   4]
+ [  5 382   4   7]
+ [  0   2 398   0]
+ [  3   3   2 392]]
+
+Classification Report (test set):
+               precision    recall  f1-score   support
+
+      glioma      0.976     0.837     0.901       386
+  meningioma      0.897     0.960     0.927       398
+     notumor      0.939     0.995     0.966       400
+   pituitary      0.973     0.980     0.976       400
+
+    accuracy                          0.944      1584
+   macro avg      0.946     0.943     0.943      1584
+weighted avg      0.946     0.944     0.943      1584
+
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\03_unsupervised_learning\resnet224_autoencoder_gmm.py:255: FutureWarning: compatibility_layout was not set, so UMAP is using the legacy (0.5.x) nearest-neighbor, initialization and layout pipeline. In a future release the default will change to compatibility_layout=False, which uses recursive initialization and the Adam optimizer and produces different embeddings. Set compatibility_layout=True to keep the current behavior and silence this warning, or compatibility_layout=False (or optimizer='adam') to adopt the new behavior now.
+  points = UMAP(n_components=2, n_neighbors=30, min_dist=0.1, random_state=SEED).fit(z_train).transform(z_test)
+C:\Vivek\Soft\anaconda3\Lib\site-packages\umap\umap_.py:3099: UserWarning: n_jobs value -1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(
+C:\Users\Vivek K\Haripriya\Sem_6\Deep Learning\Team Project\COMP262---Brain-Tumor-MRI-Deep-Learning-Final-Project\utils\model_utils.py:70: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+Total time: 31.0 min
