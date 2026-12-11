@@ -23,6 +23,7 @@
 | 2 | `01_data_exploration_preprocessing/preprocessing.py` | Crop, resize, duplicate removal |
 | 3 | `02_supervised learning/simple_cnn.py` | Baseline CNN (2 conv layers) |
 | 4 | `02_supervised learning/cnn_tuning.py` | Hyperband search, then evaluates the best trial (~4 h) |
+| 4b | `02_supervised learning/svm.py` | Feature extraction + SVM tuning (CPU only, ~70 min); compared with the saved CNN predictions of scripts 3 and 4 |
 | 5 | `03_unsupervised_learning/autoencoder.py` | Unsupervised learning: Convolutional Autoencoder + GMM clustering |
 | 6 | `03_unsupervised_learning/vae.py` | Unsupervised learning: Variational Autoencoder (VAE) |
 | 7 | `03_unsupervised_learning/vae_downstream_experiments.py` | Downstream experiments: Transfer learning & Generative augmentation |
@@ -47,6 +48,7 @@ python "01_data_exploration_preprocessing/data_exploration.py"
 python "01_data_exploration_preprocessing/preprocessing.py"
 python "02_supervised learning/simple_cnn.py"
 python "02_supervised learning/cnn_tuning.py"
+python "02_supervised learning/svm.py"
 python "03_unsupervised_learning/autoencoder.py"
 python "03_unsupervised_learning/vae.py"
 python "03_unsupervised_learning/vae_downstream_experiments.py"
@@ -74,6 +76,7 @@ python -u "01_data_exploration_preprocessing/data_exploration.py" 2>&1 | Tee-Obj
 python -u "01_data_exploration_preprocessing/preprocessing.py" 2>&1 | Tee-Object "01_data_exploration_preprocessing/results/preprocessing/preprocessing_log.txt"
 python -u "02_supervised learning/simple_cnn.py" 2>&1 | Tee-Object "02_supervised learning/results/simple_cnn/simple_cnn_log.txt"
 python -u "02_supervised learning/cnn_tuning.py" 2>&1 | Tee-Object "02_supervised learning/results/cnn_tuning/cnn_tuning_log.txt"
+python -u "02_supervised learning/svm.py" 2>&1 | Tee-Object "02_supervised learning/results/svm/svm_log.txt"
 python -u "03_unsupervised_learning/vae.py" 2>&1 | Tee-Object "03_unsupervised_learning/results/vae/vae_log.txt"
 python -u "03_unsupervised_learning/vae_downstream_experiments.py" 2>&1 | Tee-Object "03_unsupervised_learning/results/vae_downstream/vae_downstream_log.txt"
 python -u "04_pretrained_model_finetuning/model_screening.py" 2>&1 | Tee-Object "04_pretrained_model_finetuning/results/model_screening/model_screening_log.txt"

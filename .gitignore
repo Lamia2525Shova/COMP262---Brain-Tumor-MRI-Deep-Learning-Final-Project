@@ -20,3 +20,7 @@ __pycache__/
 !02_supervised learning/results/cnn_tuning/tuned_cnn_best.keras
 # and the autoencoder models (4 MB and 640 KB)
 !03_unsupervised_learning/results/autoencoder/*.keras
+
+# Trained SVM (recreated by svm.py); the final model is committed
+*.joblib
+!02_supervised learning/results/svm/svm_best.joblib
