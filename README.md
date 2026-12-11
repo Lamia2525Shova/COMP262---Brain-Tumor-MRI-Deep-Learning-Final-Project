@@ -53,13 +53,15 @@ python "01_data_exploration_preprocessing/data_exploration.py"
 python "02_supervised learning/simple_cnn.py"
 python "04_pretrained_model_finetuning/pretrained_resnet50_224.py"
 python "03_unsupervised_learning/unsupervised_clustering.py"
+python "03_unsupervised_learning/vae.py"
+python "03_unsupervised_learning/vae_clustering.py"
 ```
 
 | Folder | Scripts |
 |---|---|
 | `01_data_exploration_preprocessing/` | `data_exploration.py`, `preprocessing.py` |
 | `02_supervised learning/` | `simple_cnn.py`, `cnn_tuning.py`, `svm.py` |
-| `03_unsupervised_learning/` | `unsupervised_clustering.py` |
+| `03_unsupervised_learning/` | `unsupervised_clustering.py`, `vae.py`, `vae_clustering.py` |
 | `04_pretrained_model_finetuning/` | `model_screening.py`, `pretrained_resnet50_128.py`, `pretrained_resnet50_224.py`, `pretrained_resnet50_tuning_128.py`, `pretrained_resnet50_tuning_224.py`, EfficientNetB0 and DenseNet121 scripts |
 
 Each script saves its results (logs, CSVs, plots) to a `results/` folder next to it.
@@ -98,6 +100,24 @@ Better features give better clusters: experiments 1 and 2 are fully unsupervised
 backbone was fine-tuned with labels before being used frozen as a feature extractor. Experiment 4 was picked by
 validation macro F1 (0.9505). A 128-dim bottleneck was also tried and was much worse (66.48% for experiment 4).
 
+### Variational autoencoder (VAE)
+
+`vae.py` trains a convolutional VAE directly on the 128x128 images with a 64-dim latent space (beta = 1.0, no labels).
+On the test set it reaches a reconstruction MSE of 0.0096 (PSNR 20.18 dB) and generates synthetic MRIs by sampling from
+the latent prior. `vae_clustering.py` then runs K-Means and Gaussian Mixture clustering (4 clusters, aligned with the
+Hungarian method) on the test embeddings after keeping 95% of the variance with PCA (27 dims) and L2-normalizing.
+
+| Representation | Clustering | Silhouette | ARI | NMI | Test Accuracy |
+|---|---|---|---|---|---|
+| Raw VAE latent (64D) | K-Means | 0.0826 | 0.1456 | 0.2027 | 38.89% |
+| Raw VAE latent (64D) | GMM (full) | 0.0706 | 0.1228 | 0.1729 | 39.46% |
+| PCA 95% + L2 (27D) | K-Means | 0.0978 | 0.1584 | 0.1943 | 44.32% |
+| PCA 95% + L2 (27D) | GMM (full) | 0.0842 | 0.2539 | 0.2704 | **48.36%** |
+
+Without any pretrained weights or labels, VAE + PCA + GMM beats both raw autoencoder clustering (42.93%) and frozen
+ImageNet ResNet50 features (46.59%). Most of that gain comes from isolating healthy scans (`notumor`: 96.75% recall),
+while the three tumor types still overlap because pixel MSE groups scans by slice orientation and contrast as much as by tumor shape.
+
 ## Best Models
 
 | Model | Saved file | Script that creates it | Time (GPU) |
@@ -111,6 +131,7 @@ What the scripts need:
 - `unsupervised_clustering.py` needs two saved ResNet50 128 models (not in git): `04_pretrained_model_finetuning/results/pretrained_resnet50_128/resnet50_stage2_fine_tuned_best.keras`
   (from `pretrained_resnet50_128.py`) and `04_pretrained_model_finetuning/results/pretrained_resnet50_128_tuning/resnet50_tuned_best.keras`
   (from `pretrained_resnet50_tuning_128.py`), plus `umap-learn` for the UMAP plots.
+- `vae_clustering.py` needs the weights saved by `vae.py` (`03_unsupervised_learning/results/vae/vae_weights.weights.h5`).
 - Every script needs `01_data_exploration_preprocessing/data_exploration.py` (seed, class names, data paths),
   `01_data_exploration_preprocessing/preprocessing.py` (cropping, resizing, duplicate removal),
   `utils/model_utils.py` and the dataset in `data/`.
