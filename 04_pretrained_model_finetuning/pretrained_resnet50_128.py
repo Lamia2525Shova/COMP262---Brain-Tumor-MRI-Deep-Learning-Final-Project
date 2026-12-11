@@ -8,6 +8,7 @@ This script trains and evaluates ResNet50 three ways:
   Stage 2 - transfer learning, fine-tuning (last ResNet50 block conv5_x unfrozen, very small learning rate)
   Scratch - same architecture with random weights, every layer trained
 Runs at 128x128 (the input size of our CNNs); pretrained_resnet50_224.py runs the same code at 224x224.
+Run (from the project folder):  python -u "04_pretrained_model_finetuning/pretrained_resnet50_128.py"
 """
 
 import os

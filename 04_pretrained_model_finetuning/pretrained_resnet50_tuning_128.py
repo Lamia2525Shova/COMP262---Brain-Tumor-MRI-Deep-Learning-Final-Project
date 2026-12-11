@@ -10,6 +10,7 @@ Keras Tuner random search:
            learning rate, how many ResNet50 blocks are unfrozen, dropout rate, optimizer, batch size
   Step 5 - the best trial (lowest validation loss) is evaluated on the test data
 Runs at 128x128; pretrained_resnet50_tuning_224.py runs the same code at 224x224.
+Run (from the project folder):  python -u "04_pretrained_model_finetuning/pretrained_resnet50_tuning_128.py"
 """
 
 import json

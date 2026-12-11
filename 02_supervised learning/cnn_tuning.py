@@ -4,6 +4,7 @@ Created on Thu Nov 5 2026
 
 @author: Haripriya Gounalan
 This script tunes a CNN with Keras Tuner Hyperband and evaluates the best model found by the search.
+Run (from the project folder):  python -u "02_supervised learning/cnn_tuning.py"
 """
 
 import json
