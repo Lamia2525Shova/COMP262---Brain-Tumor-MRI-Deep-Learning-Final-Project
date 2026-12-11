@@ -23,13 +23,14 @@
 | 2 | `01_data_exploration_preprocessing/preprocessing.py` | Crop, resize, duplicate removal |
 | 3 | `02_supervised learning/simple_cnn.py` | Baseline CNN (2 conv layers) |
 | 4 | `02_supervised learning/cnn_tuning.py` | Hyperband search, then evaluates the best trial (~4 h) |
-| 5 | `03_unsupervised_learning/vae.py` | Unsupervised learning: Variational Autoencoder (VAE) |
-| 6 | `03_unsupervised_learning/vae_downstream_experiments.py` | Downstream experiments: Transfer learning & Generative augmentation |
-| 7 | `04_pretrained_model_finetuning/model_screening.py` | Compares 4 ImageNet models on validation data |
-| 8 | `04_pretrained_model_finetuning/pretrained_resnet50_128.py` | ResNet50 frozen, fine-tuned and from scratch at 128x128 |
-| 9 | `04_pretrained_model_finetuning/pretrained_resnet50_224.py` | Same at 224x224 (~1 h) |
-| 10 | `04_pretrained_model_finetuning/pretrained_resnet50_tuning_128.py` | Random search of the ResNet50 fine-tuning stage, 20 trials (~5 h) |
-| 11 | `04_pretrained_model_finetuning/pretrained_resnet50_tuning_224.py` | Same at 224x224 (~7.5 h) |
+| 5 | `03_unsupervised_learning/autoencoder.py` | Unsupervised learning: Convolutional Autoencoder + GMM clustering |
+| 6 | `03_unsupervised_learning/vae.py` | Unsupervised learning: Variational Autoencoder (VAE) |
+| 7 | `03_unsupervised_learning/vae_downstream_experiments.py` | Downstream experiments: Transfer learning & Generative augmentation |
+| 8 | `04_pretrained_model_finetuning/model_screening.py` | Compares 4 ImageNet models on validation data |
+| 9 | `04_pretrained_model_finetuning/pretrained_resnet50_128.py` | ResNet50 frozen, fine-tuned and from scratch at 128x128 |
+| 10 | `04_pretrained_model_finetuning/pretrained_resnet50_224.py` | Same at 224x224 (~1 h) |
+| 11 | `04_pretrained_model_finetuning/pretrained_resnet50_tuning_128.py` | Random search of the ResNet50 fine-tuning stage, 20 trials (~5 h) |
+| 12 | `04_pretrained_model_finetuning/pretrained_resnet50_tuning_224.py` | Same at 224x224 (~7.5 h) |
 
 - Every script loads and preprocesses the data itself, so each one can be run on its own. Scripts 1 and 2 are optional.
 - Scripts 5 to 9 download ImageNet weights, so they need an internet connection.
@@ -46,6 +47,7 @@ python "01_data_exploration_preprocessing/data_exploration.py"
 python "01_data_exploration_preprocessing/preprocessing.py"
 python "02_supervised learning/simple_cnn.py"
 python "02_supervised learning/cnn_tuning.py"
+python "03_unsupervised_learning/autoencoder.py"
 python "03_unsupervised_learning/vae.py"
 python "03_unsupervised_learning/vae_downstream_experiments.py"
 python "04_pretrained_model_finetuning/model_screening.py"

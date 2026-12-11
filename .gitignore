@@ -18,3 +18,5 @@ __pycache__/
 *.h5
 # except the tuned CNN (9 MB; recreating it needs the 4-hour Hyperband search)
 !02_supervised learning/results/cnn_tuning/tuned_cnn_best.keras
+# and the autoencoder models (4 MB and 640 KB)
+!03_unsupervised_learning/results/autoencoder/*.keras
