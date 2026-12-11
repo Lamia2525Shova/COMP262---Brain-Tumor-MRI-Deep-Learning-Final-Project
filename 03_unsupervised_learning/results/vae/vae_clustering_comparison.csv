@@ -1,0 +1,7 @@
+Representation,Clustering Method,Silhouette Score,ARI,NMI,Clustering Accuracy
+Raw (64D),K-Means,0.0826,0.1456,0.2027,0.3889
+Raw (64D),GMM (full),0.0706,0.1228,0.1729,0.3946
+Raw (64D),GMM (diag),0.0342,0.1289,0.1604,0.4299
+PCA(95%) + L2 (27D),K-Means,0.0978,0.1584,0.1943,0.4432
+PCA(95%) + L2 (27D),GMM (full),0.0842,0.2539,0.2704,0.4836
+PCA(95%) + L2 (27D),GMM (diag),0.063,0.1132,0.1639,0.4287

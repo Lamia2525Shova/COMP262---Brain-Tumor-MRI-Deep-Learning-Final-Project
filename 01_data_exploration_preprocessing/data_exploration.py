@@ -3,6 +3,7 @@
 Created on Wed Nov  4 10:40:02 2026
 
 @author: Haripriya Gounalan
+Run (from the project folder):  python -u "01_data_exploration_preprocessing/data_exploration.py"
 """
 
 import os

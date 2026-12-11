@@ -8,11 +8,14 @@ __pycache__/
 # Kaggle upload bundle
 *.zip
 
-# KerasTuner trial folders (recreated by cnn_tuning.py)
+# KerasTuner trial folders: one checkpoint per trial, several GB in total (recreated by the tuning scripts)
 **/hyperband*/
+**/random_search*/
 
 # Trained models (10-285 MB; GitHub rejects files over 100 MB). Run the scripts to recreate them
 *.keras
+*.weights.h5
+*.h5
 # except the tuned CNN (9 MB; recreating it needs the 4-hour Hyperband search)
 !02_supervised learning/results/cnn_tuning/tuned_cnn_best.keras
 # and the autoencoder models (4 MB and 640 KB)

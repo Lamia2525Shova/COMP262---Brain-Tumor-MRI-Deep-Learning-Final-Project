@@ -6,6 +6,7 @@ Created on Wed Nov  4 15:09:36 2026
 
 This script implements the preprocessing steps for the MRI dataset, including color mode normalization, cropping black margins, 
 resizing images, normalizing pixel values, and one-hot encoding labels. It also provides visualization of the preprocessing results.
+Run (from the project folder):  python -u "01_data_exploration_preprocessing/preprocessing.py"
 """
 import os
 import sys
@@ -60,12 +61,15 @@ def preprocess_dataset(dataset_path, crop=True, size=image_size, remove_duplicat
         for filename in sorted(os.listdir(os.path.join(dataset_path, folder))):
             path = os.path.join(dataset_path, folder, filename)
             if remove_duplicates:
-                with open(path, "rb") as file:
-                    md5 = hashlib.md5(file.read()).hexdigest()                          # same fingerprint = same image
-                if md5 in seen:
-                    removed += 1
-                    continue
-                seen.add(md5)
+                try:
+                    with open(path, "rb") as file:
+                        md5 = hashlib.md5(file.read()).hexdigest()                          # same fingerprint = same image
+                    if md5 in seen:
+                        removed += 1
+                        continue
+                    seen.add(md5)
+                except (PermissionError, OSError):
+                    pass  # Skip duplicate check if file is temporarily locked by OS/scanner
 
             img = cv2.imread(path)                                                      # 1. Any color mode -> 3-channel BGR
             if img is None:
