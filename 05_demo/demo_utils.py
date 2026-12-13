@@ -10,6 +10,7 @@ Shared code for the demos (demo_best_models.py and app.py): loads our four best 
                            (04_pretrained_model_finetuning/results/pretrained_resnet50_tuning_224) 224 x 224
   - ResNet50 + unsupervised: frozen backbone of that ResNet50 -> conv autoencoder (32-dim code) -> Gaussian Mixture
                            (03_unsupervised_learning/results/resnet224_autoencoder_gmm)           224 x 224
+Grad-CAM (gradcam): heatmap of where the fine-tuned ResNet50 looked, for the app's prediction page.
 Images are preprocessed exactly like in training (preprocessing.py): duplicates removed (datasets only), BGR -> RGB,
 black margins cropped, resized with INTER_AREA.
 """
@@ -229,6 +230,31 @@ def predict(models, images_128, images_224, batch_size=32, verbose=False):
         scores, kind = cluster_scores(u["params"], z)
         out["resnet_unsup"] = (scores.argmax(1) if kind == "probability" else scores.argmin(1), scores, kind)
     return {k: out[k] for k in MODEL_KEYS if k in out}
+
+
+# ============================================================
+# Grad-CAM (ResNet50 only): where the model looked
+# ============================================================
+def gradcam(resnet, image_224):
+    """Grad-CAM heatmap of the fine-tuned ResNet50 for its predicted class, for one preprocessed 224 x 224 image.
+    The head is global average pooling -> dropout -> dense, so the Grad-CAM weights of the 7 x 7 x 2048 feature maps
+    are exactly the dense weights of the class: heatmap = ReLU(feature maps . weights), scaled to 0-1.
+    Returns (predicted class, its probability, heatmap 224 x 224 RGB, heatmap over the image)."""
+    backbone = resnet.get_layer("resnet50")
+    head = resnet.layers[resnet.layers.index(backbone) + 1:]                   # pooling -> dropout -> dense
+    weights = keras.ops.convert_to_numpy([layer for layer in head if hasattr(layer, "kernel")][-1].kernel)
+    with torch.no_grad():
+        maps = backbone(preprocess_input(image_224[None].astype("float32")), training=False)
+        x = maps
+        for layer in head:
+            x = layer(x, training=False)
+    maps, probs = keras.ops.convert_to_numpy(maps)[0], keras.ops.convert_to_numpy(x)[0]
+    predicted = int(probs.argmax())
+    cam = np.maximum(maps @ weights[:, predicted], 0)                          # 7 x 7: importance of each region
+    cam = cv2.resize(cam / (cam.max() + 1e-8), (224, 224), interpolation=cv2.INTER_CUBIC).clip(0, 1)
+    heatmap = cv2.cvtColor(cv2.applyColorMap((cam * 255).astype(np.uint8), cv2.COLORMAP_JET), cv2.COLOR_BGR2RGB)
+    overlay = (0.55 * image_224 + 0.45 * heatmap).astype(np.uint8)
+    return predicted, float(probs[predicted]), heatmap, overlay
 
 
 def crop_rectangle(img_bgr):

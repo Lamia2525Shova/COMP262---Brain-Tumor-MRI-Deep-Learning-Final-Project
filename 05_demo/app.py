@@ -20,7 +20,7 @@ st.set_page_config(page_title="Brain Tumor MRI Classifier", page_icon=":material
 with st.spinner("Loading Keras and torch (first start only, about 30 s)..."):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from demo_utils import (MODEL_KEYS, MODEL_NAMES, RESNET_DIR, RESULTS_DIR, UNSUP_DIR, available_keys, crop_rectangle,
-                            decode_upload, load_models, predict, preprocess_image)
+                            decode_upload, gradcam, load_models, predict, preprocess_image)
     import cv2
     import matplotlib.patches as patches
     import matplotlib.pyplot as plt
@@ -392,6 +392,22 @@ def result_cards(out, i, true_label, per_row=2):
                         + score_bars(scores, kind, pred), unsafe_allow_html=True)
 
 
+def gradcam_section(name):
+    """Grad-CAM of the fine-tuned ResNet50 for the predicted image: MRI, heatmap and overlay side by side."""
+    stored = st.session_state.get("gradcam")
+    if not stored or stored[0] != name:
+        return
+    _, image, (predicted, prob, heatmap, overlay) = stored
+    st.markdown("### Where ResNet50 looked (Grad-CAM)")
+    with st.container(border=True):
+        st.markdown(f"<span class='muted'>Regions that drove ResNet50's prediction "
+                    f"<b>{LABELS[classes[predicted]]}</b> ({prob:.1%}): red = most important, blue = ignored.</span>",
+                    unsafe_allow_html=True)
+        for col, img, caption in zip(st.columns(3), (image, heatmap, overlay),
+                                     ("MRI (224 x 224)", "Grad-CAM heatmap", "Heatmap over the MRI")):
+            col.image(img, caption=caption, use_container_width=True)
+
+
 def page_prediction():
     header("Model prediction", "Model Prediction")
     left, right = st.columns([1, 1.7], gap="large")
@@ -419,6 +435,7 @@ def page_prediction():
             if st.button("Predict", icon=":material/play_circle:", type="primary", use_container_width=True):
                 with st.spinner("The four models are predicting..."):
                     st.session_state["prediction"] = (name, predict(get_models(), small[None], large[None], batch_size=1))
+                    st.session_state["gradcam"] = (name, large, gradcam(get_models()["resnet"], large))
     with right:
         st.markdown("<h3 style='padding-top:0;margin-top:-1.2rem'>Prediction results</h3>", unsafe_allow_html=True)   # level with the left card
         stored = st.session_state.get("prediction")
@@ -426,6 +443,8 @@ def page_prediction():
             result_cards(stored[1], 0, true_label)
         else:
             st.info("Pick or upload an image, then press **Predict**.")
+
+    gradcam_section(name)
 
     st.markdown("### Sample images of every class")
     n = st.slider("Test images per class", 1, 6, 3)
